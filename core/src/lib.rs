@@ -11,6 +11,7 @@
 //! * [`index`] — the set of launchables.
 //! * [`history`] — launch counts and frecency decay.
 //! * [`search`] — ranking over an index + history.
+//! * [`calc`] — safe arithmetic evaluation for the calculator row.
 //! * [`store`] — atomic, versioned persistence.
 //! * [`engine`] — [`Core`], the stateful facade the shell keeps alive.
 
@@ -18,6 +19,7 @@
 // exception; see `uniffi_scaffolding` below.
 #![deny(unsafe_code)]
 
+mod calc;
 mod engine;
 mod entry;
 mod history;

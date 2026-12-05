@@ -22,6 +22,13 @@ class Settings(context: Context) {
             prefs.edit().putBoolean(KEY_WEB_SEARCH, value).apply()
         }
 
+    /** Whether an arithmetic query gets a calculator row. */
+    var calculatorEnabled: Boolean
+        get() = prefs.getBoolean(KEY_CALCULATOR, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_CALCULATOR, value).apply()
+        }
+
     /** The configured template, or the default when unset or (defensively) invalid. */
     val searchUrl: String
         get() = prefs.getString(KEY_SEARCH_URL, null)
@@ -46,6 +53,7 @@ class Settings(context: Context) {
     private companion object {
         const val FILE = "settings"
         const val KEY_WEB_SEARCH = "web_search_enabled"
+        const val KEY_CALCULATOR = "calculator_enabled"
         const val KEY_SEARCH_URL = "search_url"
     }
 }

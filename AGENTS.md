@@ -11,6 +11,7 @@ core/        Rust crate `launcher_core` — the core, host-testable
   index.rs     the set of launchables
   history.rs   launch counts + frecency decay
   search.rs    fuzzy + frecency ranking
+  calc.rs      safe arithmetic evaluation for the calculator row
   store.rs     atomic, versioned persistence
   engine.rs    Core, the stateful facade (exported over UniFFI)
   build.rs     generates the JNI scaffolding included by lib.rs

@@ -44,6 +44,12 @@ class SearchAdapter(
                         }
                     }
                 }
+                is SearchRow.Calc -> {
+                    label.text = itemView.context.getString(R.string.calc_result, row.query, row.result)
+                    icon.visibility = View.GONE
+                    icon.setImageDrawable(null)
+                    itemView.tag = null
+                }
                 is SearchRow.WebSearch -> {
                     label.text = itemView.context.getString(R.string.search_web, row.query)
                     icon.visibility = View.GONE
@@ -58,6 +64,7 @@ class SearchAdapter(
         override fun areItemsTheSame(oldItem: SearchRow, newItem: SearchRow): Boolean = when {
             oldItem is SearchRow.App && newItem is SearchRow.App ->
                 oldItem.entry.id == newItem.entry.id
+            oldItem is SearchRow.Calc && newItem is SearchRow.Calc -> true
             oldItem is SearchRow.WebSearch && newItem is SearchRow.WebSearch -> true
             else -> false
         }

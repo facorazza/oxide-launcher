@@ -47,3 +47,15 @@ fn flush_then_reopen_restores_entries_and_history() {
     assert_eq!(hits.len(), 2);
     assert_eq!(hits[0].id, "b", "frecency should survive a restart");
 }
+
+#[test]
+fn calculate_exposes_the_calculator_to_the_shell() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = Core::with_clock(dir.path(), Box::new(FixedClock(1_000))).unwrap();
+
+    assert_eq!(
+        core.calculate("2 * (3 + 4)".to_owned()),
+        Some("14".to_owned())
+    );
+    assert_eq!(core.calculate("not maths".to_owned()), None);
+}

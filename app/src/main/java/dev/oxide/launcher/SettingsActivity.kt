@@ -36,6 +36,12 @@ class SettingsActivity : Activity() {
             settings.webSearchEnabled = checked
         }
 
+        val calculator = findViewById<Switch>(R.id.calculator)
+        calculator.isChecked = settings.calculatorEnabled
+        calculator.setOnCheckedChangeListener { _, checked ->
+            settings.calculatorEnabled = checked
+        }
+
         searchUrl.setText(settings.searchUrl)
         searchUrl.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_DONE) {

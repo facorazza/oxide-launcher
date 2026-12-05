@@ -52,6 +52,7 @@ core/ (Rust, crate `launcher_core`, cdylib + rlib — top-level UniFFI crate)
   entry.rs                Entry/Kind: data the shell hands over
   index.rs                Vec<Entry>, add/remove/update
   search.rs               nucleo-matcher fuzzy + frecency score
+  calc.rs                 safe arithmetic evaluation for the calculator row
   history.rs              launch counts, decay, pruning, persistence
   store.rs                postcard file, atomic write
   engine.rs               Core, the stateful facade; the exported surface
@@ -147,6 +148,7 @@ impl Core {
     pub fn open(data_dir: String) -> Result<Arc<Self>, CoreError>;
     pub fn set_entries(&self, entries: Vec<Entry>);
     pub fn search(&self, query: String, limit: u32) -> Vec<Hit>;
+    pub fn calculate(&self, query: String) -> Option<String>;
     pub fn record_launch(&self, id: String);
     pub fn flush(&self) -> Result<(), CoreError>;
 }
@@ -191,7 +193,8 @@ Points:
 - Set-as-default prompt via `RoleManager.ROLE_HOME`, on a fresh start only. It must be a **result-bearing** launch (`startActivityForResult`): the permission controller resolves the requester with `Activity.getCallingPackage()`, which is null for a plain `startActivity`, and then silently ignores the request.
 - Label: `Oxide Launcher` (`app_name`); the package id stays `dev.oxide.launcher`.
 - Web search: show a "Search the web for <query>" row pinned to the bottom whenever the query is non-empty (no weak-match heuristic), but only when a handler exists. Fire `ACTION_WEB_SEARCH` first; if nothing handles it, fall back to `ACTION_VIEW` on a configurable search URL (default a privacy-respecting engine). The app performs no DNS or HTTP. Declare the `https` `ACTION_VIEW` and `ACTION_WEB_SEARCH` intents in `<queries>` so `queryIntentActivities` can answer without `QUERY_ALL_PACKAGES`; catch `ActivityNotFoundException`/`SecurityException` and tell the user.
-- Settings: a small `exported="false"` activity with a web-search toggle and the search-engine URL template. The template must be an absolute `https` URL with exactly one `{query}` placeholder; the shell substitutes `Uri.encode(query)` literally, so no format specifiers or alternate schemes reach the browser. Values live in app-private `SharedPreferences` (`allowBackup="false"`, so they never leave the device); an invalid edit is rejected and the last valid template stays active.
+- Calculator: when the query is a complete arithmetic expression, show `<expression> = <result>` as the first row, evaluated locally by the core's `calc` parser (no network, no permission). Tapping the row copies the result; `None` for anything incomplete, division by zero, or a non-finite result, so app names never produce a calculator row. The parser is total (no panics), caps input length and parenthesis depth, and rejects rather than guesses.
+- Settings: a small `exported="false"` activity with web-search and calculator toggles and the search-engine URL template. The template must be an absolute `https` URL with exactly one `{query}` placeholder; the shell substitutes `Uri.encode(query)` literally, so no format specifiers or alternate schemes reach the browser. Values live in app-private `SharedPreferences` (`allowBackup="false"`, so they never leave the device); an invalid edit is rejected and the last valid template stays active.
 
 ## 7. Build pipeline and CI
 
@@ -230,13 +233,13 @@ Layers, cheapest first:
 - Host unit tests (`cargo test`, no Android): index add/remove/update, ranking order, score normalization, tie-breaks, empty query, unicode/RTL/emoji labels, corrupt-file recovery. Label sanitization (control/format chars, truncation) is covered by JVM unit tests because it lives in the shell.
 - Property tests (`proptest`): arbitrary query strings never panic; scores are finite and totally ordered; every returned `Hit.id` exists in the entry set.
 - Determinism: frecency decay takes a `trait Clock`; core logic never calls `SystemTime::now()`. Tests inject a fixed clock, so results are reproducible across machines.
-- Fuzz (`cargo-fuzz`, planned): `search` and store decode on adversarial bytes; nightly smoke plus longer scheduled runs.
+- Fuzz (`cargo-fuzz`, planned): `search`, the calculator parser and store decode on adversarial bytes; nightly smoke plus longer scheduled runs.
 - Benchmarks (`criterion`, planned): search over a committed 10k-entry fixture against the 5 ms budget; CI tracks regressions.
 - Fixtures: `core/tests/fixtures/labels.txt` is the small shared label list today; the adversarial golden set (very long names, RTL, emoji, duplicates) is planned.
 - Android instrumentation (`androidTest`, planned): HOME role registration, app enumeration, launch intent, install/uninstall callback -> index update, set-as-default flow, the web-search row for a non-empty query, and the fired intent carries an encoded query with the `ACTION_WEB_SEARCH` -> `ACTION_VIEW` fallback. Separate emulator-matrix workflow (API 33 and latest).
 - APK invariants: the manifest/permission assertions from section 7, plus a smoke test that the app starts with no network permission granted (planned).
 
-Current coverage: the host `cargo test` suite (ranking, decay/prune, persistence and corrupt-file recovery, proptest on queries) plus JVM unit tests for `AppKey`, `LabelSanitizer` and `SearchUrl`. A manual emulator pass on API 36.1 (x86_64) covers enumeration, search, launch, frecency re-ranking, history across force-stop, the web-search intent, granting `ROLE_HOME`, and the settings screen (web-search toggle, URL validation error and reset to default). `androidTest` is not wired up yet.
+Current coverage: the host `cargo test` suite (ranking, decay/prune, persistence and corrupt-file recovery, calculator evaluation including depth/length limits and a proptest on arbitrary input, proptest on queries) plus JVM unit tests for `AppKey`, `LabelSanitizer` and `SearchUrl`. A manual emulator pass on API 36.1 (x86_64) covers enumeration, search, launch, frecency re-ranking, history across force-stop, the web-search intent, granting `ROLE_HOME`, the calculator row, and the settings screen (both toggles, URL validation error and reset to default). `androidTest` is not wired up yet.
 
 ## 9. LLM-assisted development
 
@@ -258,8 +261,8 @@ Expect this repo to be built largely with LLM agents. Shape it for that:
 2. **M1, 3-4 d — done**: Core crate: index, search, tests on host. No Android.
 3. **M2, 3-4 d — done**: Android skeleton, HOME role, enumerate apps via `LauncherApps`, launch app, UniFFI wired, ABI builds.
 4. **M3, 3 d — done**: Frecency history + persistence, install/uninstall callbacks, icons.
-5. **M4, 2-3 d — partial**: work profile/private space and predictive back are in; TalkBack/large-font polish and the settings screen are open.
-6. **M5, 2-3 d — partial**: web search (outbound intent) is in; contacts, calc, double-tap lock are open. Each stays behind a setting, each with its own permission rationale.
+5. **M4, 2-3 d — done**: work profile/private space, badged icons, predictive back, TalkBack labels/large fonts and the settings screen.
+6. **M5, 2-3 d — partial**: web search (outbound intent) and the calculator are in; contacts and double-tap lock are open. Each stays behind a setting, each with its own permission rationale.
 7. **M6, 3 d — open**: hardening: `cargo deny`/`audit`, bindings-drift and no-JNA checks, size budget, reproducible build, scanner reports, fuzz/bench, `androidTest`, README threat model.
 8. **M7 — open**: F-Droid metadata, signed release, changelog.
 
@@ -276,10 +279,11 @@ Total: roughly 3-4 weeks solo part-time to usable; M0-M3 gives daily-drivable bu
 ## 12. Definition of done
 
 - Cold start to usable search < 300 ms on mid-range device.
-- APK < 1.5 MB arm64-only, with a per-component budget (core `.so`, AndroidX, resources) tracked in CI. No JNA artifact (the JNA backend would add roughly 1.5 MB of code). Current release: 944 KB, `lib/arm64-v8a/liblauncher_core.so` 575 KB.
+- APK < 1.5 MB arm64-only, with a per-component budget (core `.so`, AndroidX, resources) tracked in CI. No JNA artifact (the JNA backend would add roughly 1.5 MB of code). Current release: 993 KB, `lib/arm64-v8a/liblauncher_core.so` 608 KB.
 - Manifest: zero dangerous permissions by default, and no exported component beyond the HOME activity and the optional accessibility service (exported only behind `BIND_ACCESSIBILITY_SERVICE`).
 - `./ci.sh` green: `cargo fmt --check`, `clippy -D warnings`, `cargo test`, Gradle `lint`/unit tests, cross-compile and the manifest-invariant check. Bindings-drift and the size budget join once M6 lands.
 - Web search offers a row for a non-empty query when enabled (the default) and opens the browser with a URL-encoded query; the release APK still requests no `INTERNET` permission.
+- The calculator evaluates arithmetic locally: complete expressions yield a result row, incomplete ones do not, and no permission or network is involved.
 - Instrumentation tests pass on the API 33 + latest emulator matrix.
 - Clean `cargo audit`, `cargo deny`, scanner report with no high findings.
 - Reproducible build verified by a second builder.

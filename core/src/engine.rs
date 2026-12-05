@@ -113,6 +113,15 @@ impl Core {
         search::search(&inner.index, &inner.history, &query, limit as usize, now)
     }
 
+    /// Evaluate an arithmetic `query` (for example `2 * (3 + 4)`) for the
+    /// calculator row, returning the formatted result.
+    ///
+    /// Stateless and cheap: the shell calls it on every keystroke. `None` means
+    /// the text is not a complete arithmetic expression.
+    pub fn calculate(&self, query: String) -> Option<String> {
+        crate::calc::evaluate(&query)
+    }
+
     /// Record that `id` was launched.
     pub fn record_launch(&self, id: String) {
         let now = self.clock.now_secs();

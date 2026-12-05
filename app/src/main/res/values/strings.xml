@@ -3,10 +3,14 @@
     <string name="search_hint">Search apps</string>
     <string name="search_web">Search the web for \u201c%1$s\u201d</string>
     <string name="search_unavailable">No app can handle a web search</string>
+    <string name="calc_result">%1$s = %2$s</string>
+    <string name="calc_copied">Copied %1$s</string>
 
     <string name="settings">Settings</string>
     <string name="settings_web_search">Web search</string>
     <string name="settings_web_search_summary">Offer a \u201cSearch the web\u201d row when the query is not empty.</string>
+    <string name="settings_calculator">Calculator</string>
+    <string name="settings_calculator_summary">Show the result of an arithmetic expression as you type. Tap it to copy.</string>
     <string name="settings_search_url">Search engine URL</string>
     <string name="settings_search_url_summary">Opened when no app handles the system search action. Must start with https:// and contain one {query} placeholder.</string>
     <string name="settings_search_url_hint">https://example.com/?q={query}</string>

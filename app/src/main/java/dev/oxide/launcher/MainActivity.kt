@@ -3,6 +3,8 @@ package dev.oxide.launcher
 import android.app.Activity
 import android.app.ActivityManager
 import android.app.role.RoleManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.LauncherApps
 import android.os.Bundle
@@ -163,7 +165,10 @@ class MainActivity : Activity() {
 
     private fun refresh() {
         val query = field.text.toString()
-        val rows = ArrayList<SearchRow>(entries.size + 1)
+        val rows = ArrayList<SearchRow>(entries.size + 2)
+        if (settings.calculatorEnabled) {
+            CoreHolder.core.calculate(query)?.let { rows += SearchRow.Calc(query.trim(), it) }
+        }
         for (hit in CoreHolder.core.search(query, LIMIT)) {
             entries.firstOrNull { it.id == hit.id }?.let { rows += SearchRow.App(it) }
         }
@@ -180,6 +185,12 @@ class MainActivity : Activity() {
                     CoreHolder.core.recordLaunch(row.entry.id)
                     resetQuery()
                 }
+            }
+            is SearchRow.Calc -> {
+                getSystemService(ClipboardManager::class.java)
+                    ?.setPrimaryClip(ClipData.newPlainText(getString(R.string.app_name), row.result))
+                Toast.makeText(this, getString(R.string.calc_copied, row.result), Toast.LENGTH_SHORT)
+                    .show()
             }
             is SearchRow.WebSearch -> {
                 if (!WebSearch.open(this, row.query, settings.searchUrl)) {
