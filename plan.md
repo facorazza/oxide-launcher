@@ -78,7 +78,7 @@ Build and supply chain:
 - Gradle: dependency verification (`gradle/verification-metadata.xml`), Kotlin deps minimal (AndroidX core, appcompat optional).
 - Reproducible builds: fixed NDK version, `--remap-path-prefix`, `SOURCE_DATE_EPOCH`. Target F-Droid reproducible-build verification.
 - Sign release with offline key. Publish APK + PGP signature + SHA256.
-- `unsafe` in Rust core: `#![forbid(unsafe_code)]` (UniFFI generated code lives in macro output; confirm forbid compatibility, else `deny` + audit).
+- `unsafe` in Rust core: `#![deny(unsafe_code)]`. The generated JNI scaffolding contains `unsafe` (and is edition-2021-style), so `forbid` is impossible; it is included in a module with `#[allow(unsafe_code)]` + `#[allow(unsafe_op_in_unsafe_fn)]`. Everything hand-written stays denied.
 
 Threat list to cover in tests/review:
 

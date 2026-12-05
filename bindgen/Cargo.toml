@@ -1,0 +1,12 @@
+[package]
+name = "bindgen"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "bindgen"
+path = "src/main.rs"
+
+[dependencies]
+uniffi-bindgen-kotlin-jni.workspace = true

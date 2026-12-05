@@ -26,8 +26,8 @@ fn launching_promotes_an_app_among_equal_labels() {
     let core = Core::with_clock(dir.path(), Box::new(FixedClock(1_000_000))).unwrap();
     core.set_entries(vec![app("a", "Notes"), app("b", "Notes")]);
 
-    core.record_launch("b");
-    let hits = core.search("notes", 10);
+    core.record_launch("b".to_owned());
+    let hits = core.search("notes".to_owned(), 10);
 
     assert_eq!(hits[0].id, "b");
 }
@@ -38,12 +38,12 @@ fn flush_then_reopen_restores_entries_and_history() {
     {
         let core = Core::with_clock(dir.path(), Box::new(FixedClock(1_000))).unwrap();
         core.set_entries(vec![app("a", "Alpha"), app("b", "Beta")]);
-        core.record_launch("b");
+        core.record_launch("b".to_owned());
         core.flush().unwrap();
     }
 
     let core = Core::with_clock(dir.path(), Box::new(FixedClock(1_000))).unwrap();
-    let hits = core.search("", 10);
+    let hits = core.search(String::new(), 10);
     assert_eq!(hits.len(), 2);
     assert_eq!(hits[0].id, "b", "frecency should survive a restart");
 }

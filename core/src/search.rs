@@ -17,7 +17,7 @@ const SCORE_SCALE: f64 = 1000.0;
 
 /// A ranked result. `score` is informational and only meaningful for ordering
 /// within one response; the shell renders hits in the returned order.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
 pub struct Hit {
     pub id: String,
     pub score: u32,

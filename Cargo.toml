@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["core"]
+members = ["core", "bindgen"]
 
 [workspace.package]
 version = "0.1.0"
@@ -8,10 +8,16 @@ edition = "2024"
 rust-version = "1.85"
 
 [workspace.dependencies]
+# Core.
 nucleo-matcher = "0.3"
 postcard = { version = "1", features = ["alloc"] }
 serde = { version = "1", features = ["derive"] }
-thiserror = "2"
+thiserror = "1"
+
+# Bindings: UniFFI with the JNI Kotlin backend (no JNA). See plan.md section 5.
+uniffi = { version = "0.33", default-features = false }
+uniffi-bindgen-kotlin-jni = "0.33"
+uniffi-bindgen-kotlin-jni-runtime = "0.33"
 
 # dev
 proptest = "1"

@@ -1,4 +1,8 @@
 //! [`Core`], the stateful facade the shell keeps alive.
+//!
+//! The struct, its FFI-facing methods and [`CoreError`] are exported to Kotlin
+//! through UniFFI. The clock is injected so tests are deterministic; the FFI
+//! constructor simply supplies [`SystemClock`].
 
 use crate::entry::Entry;
 use crate::history::History;
@@ -6,7 +10,7 @@ use crate::index::Index;
 use crate::search::{self, Hit};
 use crate::store::{self, Snapshot};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// The store file name inside the shell-provided data directory.
@@ -32,10 +36,19 @@ impl Clock for SystemClock {
     }
 }
 
-#[derive(Debug, thiserror::Error)]
+/// Errors surfaced to the shell.
+#[derive(Debug, thiserror::Error, uniffi::Error)]
 pub enum CoreError {
-    #[error("io error: {0}")]
-    Io(#[from] std::io::Error),
+    #[error("io error: {message}")]
+    Io { message: String },
+}
+
+impl From<std::io::Error> for CoreError {
+    fn from(error: std::io::Error) -> Self {
+        Self::Io {
+            message: error.to_string(),
+        }
+    }
 }
 
 struct Inner {
@@ -44,6 +57,7 @@ struct Inner {
 }
 
 /// The launcher's state: an app index plus launch history, backed by a file.
+#[derive(uniffi::Object)]
 pub struct Core {
     inner: Mutex<Inner>,
     clock: Box<dyn Clock>,
@@ -51,12 +65,8 @@ pub struct Core {
 }
 
 impl Core {
-    /// Open (or create) the store inside `data_dir` using the real clock.
-    pub fn open(data_dir: impl AsRef<Path>) -> Result<Self, CoreError> {
-        Self::with_clock(data_dir, Box::new(SystemClock))
-    }
-
-    /// Like [`Core::open`] but with an injected clock. Used by tests.
+    /// Build a core with an injected clock. Used by tests and by the FFI
+    /// constructor; not exported itself.
     pub fn with_clock(
         data_dir: impl AsRef<Path>,
         clock: Box<dyn Clock>,
@@ -73,25 +83,37 @@ impl Core {
         })
     }
 
+    fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
+        self.inner.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+/// The surface exposed to Kotlin over UniFFI.
+#[uniffi::export]
+impl Core {
+    /// Open (or create) the store inside `data_dir`.
+    #[uniffi::constructor]
+    pub fn open(data_dir: String) -> Result<Arc<Self>, CoreError> {
+        Ok(Arc::new(Self::with_clock(data_dir, Box::new(SystemClock))?))
+    }
+
     /// Replace the set of launchables. History is kept, so reinstalling an app
     /// restores its frecency.
     pub fn set_entries(&self, entries: Vec<Entry>) {
-        let mut inner = self.lock();
-        inner.index.set(entries);
+        self.lock().index.set(entries);
     }
 
     /// Rank launchables for `query`.
-    pub fn search(&self, query: &str, limit: usize) -> Vec<Hit> {
+    pub fn search(&self, query: String, limit: u32) -> Vec<Hit> {
         let now = self.clock.now_secs();
         let inner = self.lock();
-        search::search(&inner.index, &inner.history, query, limit, now)
+        search::search(&inner.index, &inner.history, &query, limit as usize, now)
     }
 
     /// Record that `id` was launched.
-    pub fn record_launch(&self, id: &str) {
+    pub fn record_launch(&self, id: String) {
         let now = self.clock.now_secs();
-        let mut inner = self.lock();
-        inner.history.record(id, now);
+        self.lock().history.record(&id, now);
     }
 
     /// Write the current state to disk atomically.
@@ -101,9 +123,5 @@ impl Core {
             Snapshot::from_parts(inner.index.iter().cloned().collect(), &inner.history)
         };
         store::save(&self.path, &snapshot).map_err(CoreError::from)
-    }
-
-    fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
-        self.inner.lock().unwrap_or_else(|e| e.into_inner())
     }
 }

@@ -8,10 +8,15 @@ rust-version.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+uniffi.workspace = true
+uniffi-bindgen-kotlin-jni-runtime.workspace = true
 nucleo-matcher.workspace = true
 postcard.workspace = true
 serde.workspace = true
 thiserror.workspace = true
+
+[build-dependencies]
+uniffi-bindgen-kotlin-jni.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true
