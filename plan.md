@@ -6,7 +6,7 @@ Goal: minimal launcher. Type letters, launch app. No network. Small. Auditable.
 ## 0. Decisions
 
 - Implementation: Rust core + thin Kotlin shell (section 1). No other language/runtime.
-- `minSdk` 29 (Android 10), `targetSdk` = latest stable at release. Covers `GLOBAL_ACTION_LOCK_SCREEN` (API 28) and `RoleManager` (API 29) without runtime gates; predictive back (API 33) and private space (API 34/35) are version-gated at runtime.
+- `minSdk` 33 (Android 13), `targetSdk` = latest stable at release. The pinned `uniffi-bindgen-kotlin-jni` backend uses `java.lang.ref.Cleaner` for object lifetime, which is API 33; on a lower `minSdk` the generated scaffolding fails at class initialisation and the launcher crashes. `minSdk` 33 also makes `GLOBAL_ACTION_LOCK_SCREEN` (API 28), `RoleManager` (API 29) and predictive back (API 33) unconditional; private space (API 34/35) stays version-gated at runtime. Revisit if the backend gains a guarded `Cleaner` or the JNA fallback is taken (section 11).
 - No network, no analytics, no telemetry. No `INTERNET` permission, ever.
 - Rust `edition = "2024"`.
 - Bindings: UniFFI 0.33 with the JNI Kotlin backend (`uniffi-bindgen-kotlin-jni`), not the JNA backend. No JNA dependency. Fallback: the standard JNA Kotlin backend if the JNI backend proves unusable.
@@ -66,8 +66,8 @@ Manifest:
 - Only `MainActivity` exported (HOME needs it). `SettingsActivity`, receivers, services: `exported="false"`. Dynamic receivers: `RECEIVER_NOT_EXPORTED`.
 - `android:allowBackup="false"`, `dataExtractionRules` excluding all. Or include only settings, never history.
 - `usesCleartextTraffic="false"`, `networkSecurityConfig` deny-all (defense in depth).
-- AccessibilityService: separate opt-in, `canRetrieveWindowContent="false"`, only `GLOBAL_ACTION_LOCK_SCREEN` (API 28+; satisfied by `minSdk` 29). Prefer `DeviceAdmin`-free path. Document why in README. If unneeded, omit entirely (removes most scary scanner flags).
-- `targetSdk` = latest stable at release. `minSdk` 29 (Android 10). See section 0 for rationale.
+- AccessibilityService: separate opt-in, `canRetrieveWindowContent="false"`, only `GLOBAL_ACTION_LOCK_SCREEN` (API 28+; satisfied by `minSdk` 33). Prefer `DeviceAdmin`-free path. Document why in README. If unneeded, omit entirely (removes most scary scanner flags).
+- `targetSdk` = latest stable at release. `minSdk` 33 (Android 13). See section 0 for rationale.
 - `android:hasFragileUserData="false"`, `android:debuggable` never in release.
 
 Build and supply chain:
@@ -224,7 +224,7 @@ Layers, cheapest first:
 - Fuzz (`cargo-fuzz`): `search` and store decode on adversarial bytes; nightly smoke plus longer scheduled runs.
 - Benchmarks (`criterion`): search over a committed 10k-entry fixture against the 5 ms budget; CI tracks regressions.
 - Golden fixtures: a checked-in synthetic dataset (very long names, Unicode, RTL, emoji, duplicate labels) shared by tests and manual runs.
-- Android instrumentation (`androidTest`): HOME role registration, app enumeration, launch intent, install/uninstall callback -> index update, set-as-default flow, the web-search row is always present for a non-empty query, and the fired intent carries an encoded query with the `ACTION_WEB_SEARCH` -> `ACTION_VIEW` fallback. Separate emulator-matrix workflow (API 29 and latest).
+- Android instrumentation (`androidTest`): HOME role registration, app enumeration, launch intent, install/uninstall callback -> index update, set-as-default flow, the web-search row is always present for a non-empty query, and the fired intent carries an encoded query with the `ACTION_WEB_SEARCH` -> `ACTION_VIEW` fallback. Separate emulator-matrix workflow (API 33 and latest).
 - APK invariants: the manifest/permission assertions from section 7, plus a smoke test that the app starts with no network permission granted.
 
 ## 9. LLM-assisted development
@@ -243,7 +243,7 @@ Expect this repo to be built largely with LLM agents. Shape it for that:
 
 ## 10. Milestones
 
-1. **M0, 2-3 d**: Lock the manifest/permission list and exported-component inventory. Pin `uniffi`, `uniffi-bindgen-kotlin-jni`, NDK, AGP, and the Rust toolchain (`rust-toolchain.toml`). Spike the JNI bindgen end-to-end on a hello-world (one object, one record) before committing to it. Stand up the `justfile`, `AGENTS.md`, and the CI skeleton (section 7) so every later milestone lands green. Confirm `minSdk` 29 device coverage and confirm `#![forbid(unsafe_code)]` works with UniFFI macro output (else fall back to `deny` + documented allow-list).
+1. **M0, 2-3 d**: Lock the manifest/permission list and exported-component inventory. Pin `uniffi`, `uniffi-bindgen-kotlin-jni`, NDK, AGP, and the Rust toolchain (`rust-toolchain.toml`). Spike the JNI bindgen end-to-end on a hello-world (one object, one record) before committing to it. Stand up the `justfile`, `AGENTS.md`, and the CI skeleton (section 7) so every later milestone lands green. Confirm `minSdk` 33 device coverage and confirm `#![forbid(unsafe_code)]` works with UniFFI macro output (else fall back to `deny` + documented allow-list).
 2. **M1, 3-4 d**: Core crate: index, search, tests on host. No Android.
 3. **M2, 3-4 d**: Android skeleton, HOME role, enumerate apps via `LauncherApps`, launch app, UniFFI wired, ABI builds.
 4. **M3, 3 d**: Frecency history + persistence, install/uninstall callbacks, icons.
@@ -259,7 +259,7 @@ Total: roughly 3-4 weeks solo part-time to usable; M0-M3 gives daily-drivable bu
 - Rust adds size and build friction. Revisit after M2 with a measured APK size report.
 - Android launcher edge cases (profiles, shortcuts, OEM quirks) dominate effort, not search.
 - AccessibilityService triggers store/scanner warnings regardless of intent. Keep optional or drop.
-- UniFFI version churn: pin the version, regenerate bindings in CI, never commit generated code.
+- UniFFI version churn: pin the version, regenerate bindings in CI, never commit generated code. The 0.33 JNI backend also forces `minSdk` 33 (`java.lang.ref.Cleaner`); if that cost proves too high, the JNA fallback is the escape hatch.
 - `uniffi-bindgen-kotlin-jni` is experimental (Mozilla's own label) and sparsely documented. Pin 0.33.x exactly, keep the standard JNA Kotlin backend as the documented fallback, and keep the exported API small so a switch stays cheap.
 
 ## 12. Definition of done
@@ -269,6 +269,6 @@ Total: roughly 3-4 weeks solo part-time to usable; M0-M3 gives daily-drivable bu
 - Manifest: zero dangerous permissions by default, and no exported component beyond the HOME activity and the optional accessibility service (exported only behind `BIND_ACCESSIBILITY_SERVICE`).
 - `just ci` green: `cargo fmt --check`, `clippy -D warnings`, `cargo test`, bindings-drift check, Gradle `lint`/unit tests, cross-compile, manifest-invariant check, size budget.
 - Web search always offers a row for a non-empty query and opens the browser with a URL-encoded query; the release APK still requests no `INTERNET` permission.
-- Instrumentation tests pass on the API 29 + latest emulator matrix.
+- Instrumentation tests pass on the API 33 + latest emulator matrix.
 - Clean `cargo audit`, `cargo deny`, scanner report with no high findings.
 - Reproducible build verified by a second builder.
