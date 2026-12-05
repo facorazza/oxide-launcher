@@ -221,7 +221,7 @@ CI (GitHub Actions), required on every PR. Pin actions by commit SHA; cache with
 
 Implemented today (`.github/workflows/ci.yml`):
 
-- Rust: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo test --workspace --locked` (includes doc tests), `cargo build --workspace --release --locked`, and `cargo audit` against `Cargo.lock`.
+- Rust: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo test --workspace --locked` (includes doc tests), `cargo build --workspace --release --locked`, `cargo audit` against `Cargo.lock`, and `cargo deny check` for licences, duplicate/wildcard requirements and unknown sources.
 - Android: `./gradlew :app:lintDebug :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease`. The Gradle Rust tasks run `cargo ndk` and `bindgen` themselves; debug packages arm64-v8a + x86_64, release arm64 only.
 - Manifest invariant: `aapt2 dump permissions` on the release APK fails the job if `INTERNET` appears. This is the plan's headline claim, so it is enforced, not documented.
 - Size budget: the release APK must stay at or under 1.5 MB (1,572,864 bytes) and `liblauncher_core.so` at or under 800 KB.
@@ -231,9 +231,9 @@ Implemented today (`.github/workflows/ci.yml`):
 
 Planned (M6):
 
-- `cargo deny check` for licences and duplicate/unknown sources; bindings reproducibility (regenerate and compare output byte-for-byte).
+- Bindings reproducibility (regenerate and compare output byte-for-byte).
 - Reproducible-build comparison; `apkanalyzer`/MobSF scan.
-- Nightly `cargo fuzz` smoke and `cargo bench` trend; signed artifacts (APK + SHA256 + PGP) on tags.
+- Nightly `cargo fuzz` smoke and CI benchmark trend; signed artifacts (APK + SHA256 + PGP) on tags.
 
 CI is the source of truth: a change is not done until `./ci.sh` passes locally and the PR pipeline is green.
 
@@ -274,7 +274,7 @@ Expect this repo to be built largely with LLM agents. Shape it for that:
 4. **M3, 3 d — done**: Frecency history + persistence, install/uninstall callbacks, icons.
 5. **M4, 2-3 d — done**: work profile/private space, badged icons, predictive back, TalkBack labels/large fonts and the settings screen.
 6. **M5, 2-3 d — done**: web search (outbound intent), the calculator, opt-in contacts and double-tap lock are in. Each stays behind a setting, each with its own permission rationale; double-tap lock additionally requires the user to enable the optional accessibility service.
-7. **M6, 3 d — partial**: hardening started: `cargo audit`, no-JNA and generated-bindings checks, the APK/`.so` size budget, the README threat model and a criterion benchmark for the 5 ms search budget are in; `cargo deny`, reproducible build, scanner reports, fuzz, CI benchmark tracking and `androidTest` remain.
+7. **M6, 3 d — partial**: hardening started: `cargo audit`, `cargo deny`, no-JNA and generated-bindings checks, the APK/`.so` size budget, the README threat model and a criterion benchmark for the 5 ms search budget are in; bindings reproducibility, reproducible build, scanner reports, fuzz, CI benchmark tracking and `androidTest` remain.
 8. **M7 — open**: F-Droid metadata, signed release, changelog.
 
 Total: roughly 3-4 weeks solo part-time to usable; M0-M3 gives daily-drivable build.
@@ -299,4 +299,4 @@ Total: roughly 3-4 weeks solo part-time to usable; M0-M3 gives daily-drivable bu
 - Clean `cargo audit`, `cargo deny`, scanner report with no high findings.
 - Reproducible build verified by a second builder.
 
-Current state: the size, manifest, `./ci.sh` (including `cargo audit`), no-JNA, generated-bindings, search-budget benchmark and web-search items hold; instrumentation, `cargo deny`, the reproducible-build comparison, fuzz and the scanner are M6.
+Current state: the size, manifest, `./ci.sh` (including `cargo audit` and `cargo deny`), no-JNA, generated-bindings, search-budget benchmark and web-search items hold; instrumentation, bindings reproducibility, the reproducible-build comparison, fuzz and the scanner are M6.

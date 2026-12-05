@@ -9,4 +9,6 @@ cargo test --workspace --locked
 # Advisory database against Cargo.lock; warnings (e.g. unmaintained) do not
 # fail, but vulnerabilities do.
 cargo audit
+# Licences, duplicate versions, wildcard requirements and unknown sources.
+cargo deny check
 ./gradlew :app:lintDebug :app:testDebugUnitTest

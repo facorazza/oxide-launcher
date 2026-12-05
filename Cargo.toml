@@ -6,6 +6,8 @@ members = ["core", "bindgen"]
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.85"
+# Neither crate is published; the launcher ships as an APK.
+publish = false
 
 [workspace.dependencies]
 # Core.

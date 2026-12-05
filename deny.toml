@@ -1,0 +1,47 @@
+# cargo-deny policy (plan.md sections 7 and 8).
+#
+# Check what ships on Android, not the host-only dev tools: the release APK
+# contains the Rust core for the two ABI targets the Gradle build uses.
+[graph]
+targets = [
+  "aarch64-linux-android",
+  "x86_64-linux-android",
+]
+all-features = false
+
+[advisories]
+version = 2
+
+[licenses]
+version = 2
+# Workspace crates are not published and have no license yet; F-Droid metadata
+# will pin the project licence in M7. Third-party crates are what matter here.
+private = { ignore = true }
+# Permissive licences only; all of these are OSI-approved or public-domain
+# dedications. MPL-2.0 (uniffi, nucleo) is file-level copyleft and is fine for
+# linking. Add a new licence deliberately, in its own commit.
+allow = [
+  "MIT",
+  "MIT-0",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "ISC",
+  "Zlib",
+  "Unicode-3.0",
+  "CC0-1.0",
+  "Unlicense",
+  "MPL-2.0",
+]
+
+[bans]
+# Duplicate versions are a size and audit problem, but transitive duplication is
+# sometimes unavoidable; fail only on wildcard requirements.
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

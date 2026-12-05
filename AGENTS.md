@@ -28,6 +28,7 @@ app/         Android shell in Kotlin (HOME activity, LauncherApps, web search)
 - `cargo test --workspace --locked` — host test suite only
 - `cargo clippy --workspace --all-targets --locked -- -D warnings` — lint only
 - `cargo audit` — RustSec advisories against `Cargo.lock`
+- `cargo deny check` — licences, duplicate/wildcard requirements, sources
 - `cargo bench --bench search` — search latency on a generated 10k catalogue
 - `cargo fmt --all` / `cargo fmt --all -- --check` — format / verify
 - `cargo run -p bindgen -- bindings src:launcher_core core/generated` —
