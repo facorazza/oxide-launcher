@@ -11,6 +11,8 @@ cargo test --workspace --locked
 cargo audit
 # Licences, duplicate versions, wildcard requirements and unknown sources.
 cargo deny check
+# The 5 ms per-keystroke budget (plan.md section 8) on the host benchmark.
+python3 scripts/bench-budget.py
 ./gradlew :app:lintDebug :app:testDebugUnitTest :app:assembleDebugAndroidTest :app:assembleRelease
 
 # The release APK's permission and component inventory (plan.md section 7).

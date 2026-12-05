@@ -35,6 +35,8 @@ app/         Android shell in Kotlin (HOME activity, LauncherApps, web search)
 - `cargo audit` — RustSec advisories against `Cargo.lock`
 - `cargo deny check` — licences, duplicate/wildcard requirements, sources
 - `cargo bench --bench search` — search latency on a generated 10k catalogue
+- `python3 scripts/bench-budget.py` — run it and fail if any case exceeds 5 ms
+  (also part of `./ci.sh`)
 - `cargo +nightly fuzz run search` (and `calc`, `store`) — fuzz a target; the
   nightly workflow runs each one for 60 seconds
 - `cargo fmt --all` / `cargo fmt --all -- --check` — format / verify
