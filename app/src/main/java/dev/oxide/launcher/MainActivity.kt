@@ -1,6 +1,7 @@
 package dev.oxide.launcher
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.ActivityManager
 import android.app.role.RoleManager
@@ -15,12 +16,16 @@ import android.os.Handler
 import android.os.Looper
 import android.os.UserHandle
 import android.provider.ContactsContract
+import android.view.GestureDetector
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.Toast
 import android.window.OnBackInvokedDispatcher
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.DividerItemDecoration
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -114,6 +119,8 @@ class MainActivity : Activity() {
         }
 
         registerBackHandler()
+        applySystemBarInsets()
+        registerDoubleTapLock()
         // A launcher must be typeable on arrival, without a tap on the box.
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
         field.requestFocus()
@@ -148,6 +155,46 @@ class MainActivity : Activity() {
         onBackInvokedDispatcher.registerOnBackInvokedCallback(
             OnBackInvokedDispatcher.PRIORITY_DEFAULT,
         ) { resetQuery() }
+    }
+
+    /**
+     * The window is edge-to-edge on targetSdk 35, so inset the content below the
+     * status bar and above the navigation bar ourselves.
+     */
+    private fun applySystemBarInsets() {
+        val root = findViewById<View>(R.id.root)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
+        ViewCompat.requestApplyInsets(root)
+    }
+
+    /**
+     * Double-tap on empty space locks the screen, but only when the user turned
+     * the setting on and enabled the optional accessibility service.
+     */
+    @SuppressLint("ClickableViewAccessibility") // Taps still go to children; this only adds a gesture.
+    private fun registerDoubleTapLock() {
+        val detector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDoubleTap(event: MotionEvent): Boolean {
+                if (!settings.doubleTapLock) return false
+                if (!LockService.lockScreen()) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        R.string.settings_lock_unavailable,
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+                return true
+            }
+        })
+        // The root sees taps on the background; the list consumes its own, so
+        // it needs the same detector to cover empty list space.
+        val listener = View.OnTouchListener { _, event -> detector.onTouchEvent(event) }
+        findViewById<View>(R.id.root).setOnTouchListener(listener)
+        findViewById<RecyclerView>(R.id.results).setOnTouchListener(listener)
     }
 
     private fun resetQuery() {

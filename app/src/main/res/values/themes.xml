@@ -23,4 +23,15 @@
         <item name="android:navigationBarColor">@color/settings_background</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
+
+    <!-- Small caps group headers that separate the settings sections. -->
+    <style name="SettingsSection">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">32dp</item>
+        <item name="android:letterSpacing">0.08</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:textColor">@color/section_header</item>
+        <item name="android:textSize">12sp</item>
+    </style>
 </resources>

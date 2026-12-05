@@ -54,3 +54,7 @@ wrapper properties, and the CI env; bump them in their own commits.
   stored string (plan.md section 4).
 - Read contacts only while the opt-in setting is on and `READ_CONTACTS` is
   held; contact rows stay out of the store and history (plan.md section 4).
+- The optional accessibility service exists only for double-tap lock: no
+  window content, its own package only, one global action
+  (`GLOBAL_ACTION_LOCK_SCREEN`), and the user enables it in system settings
+  (plan.md section 4).

@@ -39,6 +39,16 @@ class Settings(context: Context) {
             prefs.edit().putBoolean(KEY_CONTACTS, value).apply()
         }
 
+    /**
+     * Whether a background double-tap locks the screen. Only effective once the
+     * user has enabled the optional accessibility service; off by default.
+     */
+    var doubleTapLock: Boolean
+        get() = prefs.getBoolean(KEY_DOUBLE_TAP_LOCK, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_DOUBLE_TAP_LOCK, value).apply()
+        }
+
     /** The configured template, or the default when unset or (defensively) invalid. */
     val searchUrl: String
         get() = prefs.getString(KEY_SEARCH_URL, null)
@@ -55,16 +65,12 @@ class Settings(context: Context) {
         return true
     }
 
-    /** Drop the custom template and fall back to [SearchUrl.DEFAULT_TEMPLATE]. */
-    fun resetSearchUrl() {
-        prefs.edit().remove(KEY_SEARCH_URL).apply()
-    }
-
     private companion object {
         const val FILE = "settings"
         const val KEY_WEB_SEARCH = "web_search_enabled"
         const val KEY_CALCULATOR = "calculator_enabled"
         const val KEY_CONTACTS = "contacts_enabled"
+        const val KEY_DOUBLE_TAP_LOCK = "double_tap_lock"
         const val KEY_SEARCH_URL = "search_url"
     }
 }

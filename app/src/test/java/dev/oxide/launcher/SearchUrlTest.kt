@@ -13,6 +13,14 @@ class SearchUrlTest {
     }
 
     @Test
+    fun built_in_engines_are_safe_and_include_the_default() {
+        assertTrue(SearchUrl.engines.any { it.template == SearchUrl.DEFAULT_TEMPLATE })
+        for (engine in SearchUrl.engines) {
+            assertTrue(engine.label, SearchUrl.isValid(engine.template))
+        }
+    }
+
+    @Test
     fun accepts_an_https_url_with_the_placeholder_anywhere() {
         assertTrue(SearchUrl.isValid("https://example.com/search/{query}/results"))
         assertTrue(SearchUrl.isValid("https://example.com/?q={query}&lang=en"))

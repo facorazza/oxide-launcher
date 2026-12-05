@@ -7,17 +7,30 @@
     <string name="calc_copied">Copied %1$s</string>
 
     <string name="settings">Settings</string>
-    <string name="settings_web_search">Web search</string>
+    <string name="settings_section_search">Search</string>
+    <string name="settings_section_results">Results</string>
+    <string name="settings_section_gestures">Gestures</string>
+
+    <string name="settings_search_engine">Search engine</string>
+    <string name="settings_engine_custom">Custom\u2026</string>
+    <string name="settings_search_url">Custom search URL</string>
+    <string name="settings_search_url_summary">Used when no app handles the system search action. Must start with https:// and contain one {query} placeholder.</string>
+    <string name="settings_search_url_hint">https://example.com/?q={query}</string>
+    <string name="settings_search_url_invalid">Enter an https:// URL with exactly one {query} placeholder.</string>
+    <string name="settings_web_search">Show the web search row</string>
     <string name="settings_web_search_summary">Offer a \u201cSearch the web\u201d row when the query is not empty.</string>
+
     <string name="settings_calculator">Calculator</string>
     <string name="settings_calculator_summary">Show the result of an arithmetic expression as you type. Tap it to copy.</string>
     <string name="settings_contacts">Contacts</string>
     <string name="settings_contacts_summary">Search contact names when the query is not empty. Off by default; needs the contacts permission. Names are not saved and never leave the device.</string>
     <string name="settings_contacts_denied">Contacts permission is required to search contacts</string>
-    <string name="settings_search_url">Search engine URL</string>
-    <string name="settings_search_url_summary">Opened when no app handles the system search action. Must start with https:// and contain one {query} placeholder.</string>
-    <string name="settings_search_url_hint">https://example.com/?q={query}</string>
-    <string name="settings_search_url_invalid">Enter an https:// URL with exactly one {query} placeholder.</string>
-    <string name="settings_save">Save</string>
-    <string name="settings_reset">Reset to default</string>
+
+    <string name="settings_double_tap_lock">Double-tap to lock</string>
+    <string name="settings_double_tap_lock_summary">Lock the screen by double-tapping empty space. Needs the optional accessibility service; off by default.</string>
+    <string name="settings_lock_status_on">Accessibility service: on</string>
+    <string name="settings_lock_status_off">Accessibility service: off \u2014 enable it in Accessibility settings</string>
+    <string name="settings_lock_unavailable">Enable the lock service in Accessibility settings first</string>
+    <string name="lock_service_label">Oxide Launcher lock gesture</string>
+    <string name="lock_service_description">Lets Oxide Launcher lock the screen on a double-tap. It never reads screen content and sends nothing off the device.</string>
 </resources>

@@ -23,6 +23,22 @@ internal object SearchUrl {
     /** The token replaced by the encoded query. */
     const val PLACEHOLDER = "{query}"
 
+    /** One built-in engine offered in settings. */
+    data class Engine(val label: String, val template: String)
+
+    /**
+     * The engines the settings screen offers. The first one is the default;
+     * every template is https and contains exactly one placeholder (asserted in
+     * tests). A user can still pick "Custom" and type any valid template.
+     */
+    val engines: List<Engine> = listOf(
+        Engine("DuckDuckGo", DEFAULT_TEMPLATE),
+        Engine("Google", "https://www.google.com/search?q={query}"),
+        Engine("Bing", "https://www.bing.com/search?q={query}"),
+        Engine("Brave Search", "https://search.brave.com/search?q={query}"),
+        Engine("Startpage", "https://www.startpage.com/sp/search?query={query}"),
+    )
+
     /** Whether [template] can safely receive a query. */
     fun isValid(template: String): Boolean {
         if (template.isEmpty()) return false
