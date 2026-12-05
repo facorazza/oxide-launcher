@@ -30,7 +30,11 @@ bindings:
 
 # Assemble the debug APK. Needs JDK, Android SDK/NDK, and cargo-ndk.
 apk:
-    gradle :app:assembleDebug
+    ./gradlew :app:assembleDebug
 
-# Everything the Rust CI job runs.
-ci: fmt-check lint test
+# Android lint + JVM unit tests. Needs JDK and the Android SDK.
+android-check:
+    ./gradlew :app:lintDebug :app:testDebugUnitTest
+
+# Everything CI runs: Rust plus the Android module.
+ci: fmt-check lint test android-check

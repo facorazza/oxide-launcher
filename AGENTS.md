@@ -25,12 +25,17 @@ Rust goes through `just` (see `justfile`); CI runs the same targets.
 - `just test` — host test suite
 - `just lint` — clippy with `-D warnings`
 - `just fmt` / `just fmt-check`
-- `just ci` — what the Rust CI job runs; run it before you finish a change
+- `just ci` — what CI runs: the Rust core plus Android lint + unit tests. Run it
+  before you finish a change.
 - `just bindings` — regenerate `core/generated/` (never commit it)
+- `just apk` — assemble the debug APK
+- `just android-check` — Android lint + JVM unit tests only
 
 The Android app needs a JDK + Android SDK/NDK + `cargo-ndk`; it is built with
-Gradle (`gradle :app:assembleDebug`). The Gradle build invokes `cargo ndk` and
-`bindgen` itself, so run it from the repo root.
+the checked-in wrapper (`./gradlew :app:assembleDebug`). The Gradle build invokes
+`cargo ndk` and `bindgen` itself, so run it from the repo root. Versions are
+pinned in `rust-toolchain.toml`, `gradle/libs.versions.toml`, the wrapper
+properties, and the CI env; bump them in their own commits.
 
 ## Rules
 

@@ -14,6 +14,14 @@ val jniLibsDir = layout.buildDirectory.dir("generated/jniLibs")
 // ABIs shipped. arm64 by default; add armeabi-v7a / x86_64 for wider reach.
 val abis = listOf("arm64-v8a")
 
+// Changes that must invalidate the Rust build/bindings, not just core/src.
+val cargoInputs = files(
+    rootProject.file("Cargo.toml"),
+    rootProject.file("Cargo.lock"),
+    coreDir.file("Cargo.toml"),
+    coreDir.file("build.rs"),
+)
+
 android {
     namespace = "dev.oxide.launcher"
     compileSdk = 35
@@ -74,7 +82,8 @@ val buildRust by tasks.registering(Exec::class) {
     workingDir = coreDir.asFile
     val out = jniLibsDir.get().asFile.absolutePath
     val targets = abis.flatMap { listOf("-t", it) }
-    commandLine(listOf("cargo", "ndk", "-o", out) + targets + listOf("build", "--release"))
+    commandLine(listOf("cargo", "ndk", "-o", out) + targets + listOf("build", "--release", "--locked"))
+    inputs.files(cargoInputs)
     inputs.dir(coreDir.dir("src"))
     outputs.dir(jniLibsDir)
 }
@@ -85,7 +94,9 @@ val generateBindings by tasks.registering(Exec::class) {
     workingDir = rootProject.projectDir
     val out = bindingsDir.get().asFile.absolutePath
     commandLine("cargo", "run", "-q", "-p", "bindgen", "--", "bindings", "src:launcher_core", out)
+    inputs.files(cargoInputs)
     inputs.dir(coreDir.dir("src"))
+    inputs.dir(rootProject.layout.projectDirectory.dir("bindgen/src"))
     outputs.dir(bindingsDir)
 }
 

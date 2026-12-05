@@ -1,3 +1,7 @@
 [toolchain]
-channel = "stable"
+# Pinned deliberately; bump in its own commit (plan.md section 7).
+channel = "1.100.0"
 components = ["rustfmt", "clippy"]
+# The Android build needs this; listing it here keeps local `cargo ndk` and CI
+# installing the same target.
+targets = ["aarch64-linux-android"]
