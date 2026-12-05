@@ -69,6 +69,33 @@ fn limit_is_respected() {
 }
 
 #[test]
+fn pattern_syntax_characters_are_literal() {
+    let idx = index(vec![
+        app("chrome", "Chrome"),
+        app("bang", "!Bang"),
+        app("price", "Price $"),
+        app("quote", "Bob's Tool"),
+    ]);
+
+    // `$` on its own must not match everything; only the label containing it.
+    let dollar = search(&idx, &History::default(), "$", 10, 0);
+    let ids: Vec<_> = dollar.iter().map(|h| h.id.as_str()).collect();
+    assert_eq!(ids, ["price"]);
+
+    // A leading `!` is text, not negation.
+    let bang = search(&idx, &History::default(), "!Bang", 10, 0);
+    assert_eq!(bang.len(), 1);
+    assert_eq!(bang[0].id, "bang");
+
+    // A leading `^` is text, not an anchor.
+    assert!(search(&idx, &History::default(), "^Chrome", 10, 0).is_empty());
+
+    // An apostrophe is text.
+    let quote = search(&idx, &History::default(), "Bob's", 10, 0);
+    assert_eq!(quote[0].id, "quote");
+}
+
+#[test]
 fn unicode_and_rtl_labels_match() {
     let idx = index(vec![app("a", "музыка"), app("b", "متصفح")]);
     let cyrillic = search(&idx, &History::default(), "муз", 10, 0);

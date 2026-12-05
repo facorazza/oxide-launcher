@@ -8,7 +8,7 @@
 use crate::entry::Entry;
 use crate::history::{History, HistoryEntry};
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, Write};
 use std::path::Path;
@@ -25,7 +25,7 @@ const MAX_FILE_BYTES: u64 = 8 * 1024 * 1024;
 pub struct Snapshot {
     pub version: u8,
     pub entries: Vec<Entry>,
-    pub history: HashMap<String, HistoryEntry>,
+    pub history: BTreeMap<String, HistoryEntry>,
 }
 
 impl Default for Snapshot {
@@ -33,7 +33,7 @@ impl Default for Snapshot {
         Self {
             version: STORE_VERSION,
             entries: Vec::new(),
-            history: HashMap::new(),
+            history: BTreeMap::new(),
         }
     }
 }
@@ -84,5 +84,19 @@ pub fn save(path: &Path, snapshot: &Snapshot) -> io::Result<()> {
         file.write_all(&bytes)?;
         file.sync_all()?;
     }
-    fs::rename(&tmp, path)
+    fs::rename(&tmp, path)?;
+    sync_parent(path);
+    Ok(())
+}
+
+/// Best-effort `fsync` of the directory, so the rename itself survives a power
+/// loss. Failing to open or sync the directory is not fatal: the data is
+/// already in place.
+fn sync_parent(path: &Path) {
+    let Some(dir) = path.parent() else {
+        return;
+    };
+    if let Ok(dir) = fs::File::open(dir) {
+        let _ = dir.sync_all();
+    }
 }

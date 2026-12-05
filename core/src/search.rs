@@ -3,7 +3,7 @@
 use crate::entry::Entry;
 use crate::history::History;
 use crate::index::Index;
-use nucleo_matcher::pattern::{CaseMatching, Normalization, Pattern};
+use nucleo_matcher::pattern::{AtomKind, CaseMatching, Normalization, Pattern};
 use nucleo_matcher::{Config, Matcher, Utf32Str};
 use serde::{Deserialize, Serialize};
 
@@ -34,7 +34,15 @@ pub fn search(index: &Index, history: &History, query: &str, limit: usize, now: 
     }
 
     let mut matcher = Matcher::new(Config::DEFAULT);
-    let pattern = Pattern::parse(query, CaseMatching::Smart, Normalization::Smart);
+    // `Pattern::new`, not `Pattern::parse`: parse gives the query nucleo's
+    // CLI syntax, so a leading `!` negates, `^` anchors and `$` matches
+    // everything. A launcher must treat the typed text literally.
+    let pattern = Pattern::new(
+        query,
+        CaseMatching::Smart,
+        Normalization::Smart,
+        AtomKind::Fuzzy,
+    );
     let mut buffer = Vec::new();
     let mut scored: Vec<(u32, u32, &str, &str)> = Vec::new();
 

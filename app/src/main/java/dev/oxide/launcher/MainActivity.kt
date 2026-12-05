@@ -1,10 +1,18 @@
 package dev.oxide.launcher
 
 import android.app.Activity
+import android.app.ActivityManager
+import android.app.role.RoleManager
 import android.content.Intent
+import android.content.pm.LauncherApps
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.UserHandle
+import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
+import android.widget.Toast
 import android.window.OnBackInvokedDispatcher
 import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.DividerItemDecoration
@@ -25,16 +33,44 @@ class MainActivity : Activity() {
 
     private lateinit var repository: AppRepository
     private lateinit var adapter: SearchAdapter
+    private lateinit var icons: IconLoader
     private lateinit var field: EditText
     private var entries: List<Entry> = emptyList()
+    private var webSearchAvailable = false
+
+    private val reloadHandler = Handler(Looper.getMainLooper())
+    private val reload = Runnable { scope.launch { loadApps() } }
+
+    /**
+     * Installs, uninstalls and updates. Debounced: one user action can fire
+     * several callbacks, and a reload re-enumerates every profile.
+     */
+    private val appsCallback = object : LauncherApps.Callback() {
+        override fun onPackageAdded(packageName: String, user: UserHandle) = scheduleReload()
+        override fun onPackageRemoved(packageName: String, user: UserHandle) = scheduleReload()
+        override fun onPackageChanged(packageName: String, user: UserHandle) = scheduleReload()
+        override fun onPackagesAvailable(
+            packageNames: Array<out String>,
+            user: UserHandle,
+            replacing: Boolean,
+        ) = scheduleReload()
+
+        override fun onPackagesUnavailable(
+            packageNames: Array<out String>,
+            user: UserHandle,
+            replacing: Boolean,
+        ) = scheduleReload()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
         repository = AppRepository(this)
+        icons = IconLoader(repository, launcherIconSize())
         field = findViewById(R.id.search)
-        adapter = SearchAdapter(::onRowClick)
+        adapter = SearchAdapter(icons, ::onRowClick)
+        webSearchAvailable = WebSearch.available(this)
 
         findViewById<RecyclerView>(R.id.results).apply {
             layoutManager = LinearLayoutManager(this@MainActivity)
@@ -54,6 +90,14 @@ class MainActivity : Activity() {
         }
 
         registerBackHandler()
+        // A launcher must be typeable on arrival, without a tap on the box.
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+        field.requestFocus()
+
+        // Fresh start only, so rotating does not re-prompt for the HOME role.
+        if (savedInstanceState == null) requestHomeRole()
+
+        repository.observe(appsCallback, reloadHandler)
         scope.launch { loadApps() }
     }
 
@@ -73,6 +117,20 @@ class MainActivity : Activity() {
         field.text.clear()
     }
 
+    /** Ask once per fresh start; the intent is a no-op when the role is held. */
+    private fun requestHomeRole() {
+        val roles = getSystemService(RoleManager::class.java) ?: return
+        if (!roles.isRoleAvailable(RoleManager.ROLE_HOME) || roles.isRoleHeld(RoleManager.ROLE_HOME)) {
+            return
+        }
+        runCatching { startActivity(roles.createRequestRoleIntent(RoleManager.ROLE_HOME)) }
+    }
+
+    private fun scheduleReload() {
+        reloadHandler.removeCallbacks(reload)
+        reloadHandler.postDelayed(reload, RELOAD_DEBOUNCE_MS)
+    }
+
     private suspend fun loadApps() {
         val apps = withContext(Dispatchers.IO) { repository.load() }
         entries = apps
@@ -86,7 +144,7 @@ class MainActivity : Activity() {
         for (hit in CoreHolder.core.search(query, LIMIT)) {
             entries.firstOrNull { it.id == hit.id }?.let { rows += SearchRow.App(it) }
         }
-        if (query.isNotBlank()) {
+        if (webSearchAvailable && query.isNotBlank()) {
             rows += SearchRow.WebSearch(query.trim())
         }
         adapter.submitList(rows)
@@ -97,11 +155,21 @@ class MainActivity : Activity() {
             is SearchRow.App -> {
                 if (repository.launch(row.entry.id)) {
                     CoreHolder.core.recordLaunch(row.entry.id)
-                    field.text.clear()
+                    resetQuery()
                 }
             }
-            is SearchRow.WebSearch -> WebSearch.open(this, row.query)
+            is SearchRow.WebSearch -> {
+                if (!WebSearch.open(this, row.query)) {
+                    Toast.makeText(this, R.string.search_unavailable, Toast.LENGTH_SHORT).show()
+                }
+            }
         }
+    }
+
+    private fun launcherIconSize(): Int {
+        val activityManager = getSystemService(ActivityManager::class.java)
+        return activityManager?.launcherLargeIconSize
+            ?: resources.getDimensionPixelSize(android.R.dimen.app_icon_size)
     }
 
     override fun onStop() {
@@ -111,11 +179,15 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        super.onDestroy()
+        repository.stopObserving(appsCallback)
+        reloadHandler.removeCallbacks(reload)
+        icons.close()
         scope.cancel()
+        super.onDestroy()
     }
 
     private companion object {
         const val LIMIT = 50u
+        const val RELOAD_DEBOUNCE_MS = 300L
     }
 }

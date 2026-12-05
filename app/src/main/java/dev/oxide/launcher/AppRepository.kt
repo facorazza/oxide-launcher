@@ -2,35 +2,49 @@ package dev.oxide.launcher
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
+import android.graphics.Bitmap
 import android.graphics.Rect
+import android.os.Handler
 import android.os.UserHandle
 import android.os.UserManager
+import androidx.core.graphics.drawable.toBitmap
 import uniffi.launcher_core.Entry
 import uniffi.launcher_core.Kind
 
 /**
- * Enumerates and launches apps through [LauncherApps].
+ * Enumerates, launches and observes apps through [LauncherApps].
  *
  * The core only ever sees an opaque id and a sanitized label; the mapping back
  * to a component lives here, so a spoofed id can never reach a raw `Intent`
  * (plan.md section 4).
  */
-class AppRepository(context: Context) {
+class AppRepository(private val context: Context) {
 
     private val launcherApps =
         context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
     private val userManager =
         context.getSystemService(Context.USER_SERVICE) as UserManager
+    private val densityDpi = context.resources.displayMetrics.densityDpi
 
-    private val targets = HashMap<String, Target>()
+    /**
+     * Replaced wholesale at the end of [load], so [launch] and [icon] on the
+     * main thread never see a half-rebuilt map.
+     */
+    @Volatile
+    private var targets: Map<String, Target> = emptyMap()
 
-    private data class Target(val component: ComponentName, val user: UserHandle)
+    private data class Target(
+        val component: ComponentName,
+        val user: UserHandle,
+        val info: LauncherActivityInfo,
+    )
 
     /** Every launchable activity across profiles, keyed by the core's id scheme. */
     fun load(): List<Entry> {
         val entries = ArrayList<Entry>()
-        targets.clear()
+        val next = HashMap<String, Target>()
         for (user in launcherApps.profiles) {
             // The serial number is stable across reboots and profile-list
             // reordering, unlike the profile's index (see AppKey). It is -1
@@ -40,7 +54,7 @@ class AppRepository(context: Context) {
             for (activity in launcherApps.getActivityList(null, user)) {
                 val component = activity.componentName
                 val id = AppKey.of(userSerial, component.packageName, component.className)
-                targets[id] = Target(component, user)
+                next[id] = Target(component, user, activity)
                 entries += Entry(
                     id = id,
                     label = LabelSanitizer.sanitize(activity.label?.toString().orEmpty()),
@@ -52,6 +66,7 @@ class AppRepository(context: Context) {
                 )
             }
         }
+        targets = next
         return entries
     }
 
@@ -61,8 +76,30 @@ class AppRepository(context: Context) {
         return try {
             launcherApps.startMainActivity(target.component, target.user, sourceBounds, null)
             true
-        } catch (_: Exception) {
+        } catch (_: SecurityException) {
+            false
+        } catch (_: IllegalStateException) {
             false
         }
+    }
+
+    /** Decode the badged icon for [id]. Call from a background thread. */
+    fun icon(id: String, sizePx: Int): Bitmap? {
+        val target = targets[id] ?: return null
+        return runCatching {
+            target.info.getBadgedIcon(densityDpi).toBitmap(sizePx, sizePx)
+        }.getOrNull()
+    }
+
+    /**
+     * Watch for installs, uninstalls and updates. Callbacks are delivered on
+     * [handler]'s thread. Returns false when the launcher role is not held, in
+     * which case the system refuses the registration.
+     */
+    fun observe(callback: LauncherApps.Callback, handler: Handler): Boolean =
+        runCatching { launcherApps.registerCallback(callback, handler) }.isSuccess
+
+    fun stopObserving(callback: LauncherApps.Callback) {
+        runCatching { launcherApps.unregisterCallback(callback) }
     }
 }

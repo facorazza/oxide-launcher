@@ -1,7 +1,7 @@
 //! `store` round-trips and recovery from bad input.
 
 use launcher_core::{Entry, Kind, STORE_VERSION, Snapshot, load, save};
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 fn snapshot() -> Snapshot {
     Snapshot {
@@ -13,7 +13,7 @@ fn snapshot() -> Snapshot {
             user: 0,
             kind: Kind::App,
         }],
-        history: HashMap::new(),
+        history: BTreeMap::new(),
     }
 }
 

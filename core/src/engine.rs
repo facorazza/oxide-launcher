@@ -5,7 +5,7 @@
 //! constructor simply supplies [`SystemClock`].
 
 use crate::entry::Entry;
-use crate::history::History;
+use crate::history::{History, MAX_HISTORY_RECORDS};
 use crate::index::Index;
 use crate::search::{self, Hit};
 use crate::store::{self, Snapshot};
@@ -120,9 +120,14 @@ impl Core {
     }
 
     /// Write the current state to disk atomically.
+    ///
+    /// History is pruned first, so a long-lived install cannot grow the store
+    /// until it exceeds the size guard and stops persisting altogether.
     pub fn flush(&self) -> Result<(), CoreError> {
+        let now = self.clock.now_secs();
         let snapshot = {
-            let inner = self.lock();
+            let mut inner = self.lock();
+            inner.history.prune(now, MAX_HISTORY_RECORDS);
             Snapshot::from_parts(inner.index.iter().cloned().collect(), &inner.history)
         };
         store::save(&self.path, &snapshot).map_err(CoreError::from)

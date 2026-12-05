@@ -1,39 +1,66 @@
 package dev.oxide.launcher
 
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 
 class SearchAdapter(
+    private val iconLoader: IconLoader,
     private val onClick: (SearchRow) -> Unit,
 ) : ListAdapter<SearchRow, SearchAdapter.Holder>(Diff) {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
         val view = LayoutInflater.from(parent.context)
-            .inflate(R.layout.row_result, parent, false) as TextView
+            .inflate(R.layout.row_result, parent, false)
         return Holder(view)
     }
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
-        holder.bind(getItem(position), onClick)
+        holder.bind(getItem(position), iconLoader, onClick)
     }
 
-    class Holder(private val view: TextView) : RecyclerView.ViewHolder(view) {
-        fun bind(row: SearchRow, onClick: (SearchRow) -> Unit) {
-            view.text = when (row) {
-                is SearchRow.App -> row.entry.label
-                is SearchRow.WebSearch -> view.context.getString(R.string.search_web, row.query)
+    class Holder(itemView: View) : RecyclerView.ViewHolder(itemView) {
+
+        private val icon: ImageView = itemView.findViewById(R.id.icon)
+        private val label: TextView = itemView.findViewById(R.id.label)
+
+        fun bind(row: SearchRow, iconLoader: IconLoader, onClick: (SearchRow) -> Unit) {
+            itemView.setOnClickListener { onClick(row) }
+            when (row) {
+                is SearchRow.App -> {
+                    label.text = row.entry.label
+                    icon.visibility = View.VISIBLE
+                    icon.setImageDrawable(null)
+                    // Guards against a recycled row receiving a stale icon.
+                    itemView.tag = row.entry.id
+                    iconLoader.load(row.entry.id) { bitmap ->
+                        if (itemView.tag == row.entry.id) {
+                            icon.setImageBitmap(bitmap)
+                        }
+                    }
+                }
+                is SearchRow.WebSearch -> {
+                    label.text = itemView.context.getString(R.string.search_web, row.query)
+                    icon.visibility = View.GONE
+                    icon.setImageDrawable(null)
+                    itemView.tag = null
+                }
             }
-            view.setOnClickListener { onClick(row) }
         }
     }
 
     private object Diff : DiffUtil.ItemCallback<SearchRow>() {
-        override fun areItemsTheSame(oldItem: SearchRow, newItem: SearchRow): Boolean =
-            oldItem == newItem
+        override fun areItemsTheSame(oldItem: SearchRow, newItem: SearchRow): Boolean = when {
+            oldItem is SearchRow.App && newItem is SearchRow.App ->
+                oldItem.entry.id == newItem.entry.id
+            oldItem is SearchRow.WebSearch && newItem is SearchRow.WebSearch -> true
+            else -> false
+        }
 
         override fun areContentsTheSame(oldItem: SearchRow, newItem: SearchRow): Boolean =
             oldItem == newItem
