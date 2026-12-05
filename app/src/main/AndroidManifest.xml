@@ -18,6 +18,8 @@
     <application
         android:name=".LauncherApp"
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="false"
         android:enableOnBackInvokedCallback="true"
         android:hasFragileUserData="false"
         android:icon="@mipmap/ic_launcher"

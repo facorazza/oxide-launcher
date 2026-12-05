@@ -75,7 +75,7 @@ Build and supply chain:
 - R8 full mode, resource shrinking.
 - `cargo-deny` + `cargo-audit` in CI. Pin versions, commit `Cargo.lock`, `--locked`.
 - Dependencies in core: `uniffi` (`default-features = false`), `uniffi-bindgen-kotlin-jni-runtime`, `nucleo-matcher`, `postcard`, `serde`, `thiserror`. Build-time only: `uniffi-bindgen-kotlin-jni`. Nothing else without review. No JNA.
-- Gradle: dependency verification (`gradle/verification-metadata.xml`), Kotlin deps minimal (AndroidX core, appcompat optional).
+- Gradle: dependency verification (`gradle/verification-metadata.xml`), Kotlin deps minimal (AndroidX core, appcompat optional). `junit` is test-only.
 - Reproducible builds: fixed NDK version, `--remap-path-prefix`, `SOURCE_DATE_EPOCH`. Target F-Droid reproducible-build verification.
 - Sign release with offline key. Publish APK + PGP signature + SHA256.
 - `unsafe` in Rust core: `#![deny(unsafe_code)]`. The generated JNI scaffolding contains `unsafe` (and is edition-2021-style), so `forbid` is impossible; it is included in a module with `#[allow(unsafe_code)]` + `#[allow(unsafe_op_in_unsafe_fn)]`. Everything hand-written stays denied.

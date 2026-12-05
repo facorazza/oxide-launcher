@@ -60,7 +60,7 @@ class MainActivity : Activity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        field.text.clear()
+        resetQuery()
         field.requestFocus()
     }
 
@@ -68,10 +68,22 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(
                 OnBackInvokedDispatcher.PRIORITY_DEFAULT,
-            ) {
-                field.text.clear()
-            }
+            ) { resetQuery() }
         }
+    }
+
+    /**
+     * Back on API 32 and below lands here; API 33+ uses the callback registered
+     * above. Back never leaves the HOME screen, it only clears the query, so
+     * both paths must behave the same (minSdk is 29).
+     */
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+    override fun onBackPressed() {
+        resetQuery()
+    }
+
+    private fun resetQuery() {
+        field.text.clear()
     }
 
     private suspend fun loadApps() {
@@ -107,7 +119,8 @@ class MainActivity : Activity() {
 
     override fun onStop() {
         super.onStop()
-        runCatching { CoreHolder.core.flush() }
+        // Persistence fsyncs; never do that on the main thread.
+        CoreHolder.flushAsync()
     }
 
     override fun onDestroy() {

@@ -39,14 +39,17 @@ impl Clock for SystemClock {
 /// Errors surfaced to the shell.
 #[derive(Debug, thiserror::Error, uniffi::Error)]
 pub enum CoreError {
-    #[error("io error: {message}")]
-    Io { message: String },
+    // The field is `reason`, not `message`: the JNI Kotlin backend renders a
+    // field named `message` as `val message: String` on an `Exception`
+    // subclass, which collides with `Throwable.message` and does not compile.
+    #[error("io error: {reason}")]
+    Io { reason: String },
 }
 
 impl From<std::io::Error> for CoreError {
     fn from(error: std::io::Error) -> Self {
         Self::Io {
-            message: error.to_string(),
+            reason: error.to_string(),
         }
     }
 }

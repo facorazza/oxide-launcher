@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.LauncherApps
 import android.graphics.Rect
 import android.os.UserHandle
+import android.os.UserManager
 import uniffi.launcher_core.Entry
 import uniffi.launcher_core.Kind
 
@@ -19,6 +20,8 @@ class AppRepository(context: Context) {
 
     private val launcherApps =
         context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
+    private val userManager =
+        context.getSystemService(Context.USER_SERVICE) as UserManager
 
     private val targets = HashMap<String, Target>()
 
@@ -28,16 +31,23 @@ class AppRepository(context: Context) {
     fun load(): List<Entry> {
         val entries = ArrayList<Entry>()
         targets.clear()
-        for ((index, profile) in launcherApps.profiles.withIndex()) {
-            val user = profile.userHandle
+        for (user in launcherApps.profiles) {
+            // The serial number is stable across reboots and profile-list
+            // reordering, unlike the profile's index (see AppKey). It is -1
+            // when the profile has gone away, in which case there are no
+            // activities to key.
+            val userSerial = userManager.getSerialNumberForUser(user)
             for (activity in launcherApps.getActivityList(null, user)) {
-                val id = entryId(index, activity.componentName)
-                targets[id] = Target(activity.componentName, user)
+                val component = activity.componentName
+                val id = AppKey.of(userSerial, component.packageName, component.className)
+                targets[id] = Target(component, user)
                 entries += Entry(
                     id = id,
-                    label = sanitize(activity.label?.toString().orEmpty()),
-                    package = activity.componentName.packageName,
-                    user = index.toUInt(),
+                    label = LabelSanitizer.sanitize(activity.label?.toString().orEmpty()),
+                    // `package` is a Kotlin keyword, so the generated field needs escaping.
+                    `package` = component.packageName,
+                    // Serial numbers are small, non-negative device counters.
+                    user = userSerial.toUInt(),
                     kind = Kind.APP,
                 )
             }
@@ -54,23 +64,5 @@ class AppRepository(context: Context) {
         } catch (_: Exception) {
             false
         }
-    }
-
-    private fun entryId(profileIndex: Int, component: ComponentName): String =
-        "$profileIndex/${component.packageName}/${component.className}"
-
-    /**
-     * App labels are attacker-controlled. Strip control characters, collapse
-     * whitespace and cap the length before the core ever sees them
-     * (plan.md section 4).
-     */
-    private fun sanitize(label: String): String {
-        val collapsed = label.filterNot { it.isISOControl() }.trim().replace(WHITESPACE, " ")
-        return collapsed.take(MAX_LABEL)
-    }
-
-    private companion object {
-        const val MAX_LABEL = 100
-        val WHITESPACE = Regex("\\s+")
     }
 }
