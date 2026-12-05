@@ -184,7 +184,7 @@ Points:
 - Icons: decode off main thread, `LruCache`, size by `ActivityManager.getLauncherLargeIconSize()`.
 - Kill-safe: all state in core file; no singleton assumptions across process death.
 - Set-as-default prompt via `RoleManager.ROLE_HOME`.
-- Web search: when the query is non-empty and app matches are weak (or always, by setting), show a "Search the web for <query>" row. Fire `ACTION_WEB_SEARCH` (fallback `ACTION_VIEW` on an encoded search URL) at the user's browser; the app performs no DNS or HTTP. Search engine is the system default, or a configurable URL. Declare the `https` `ACTION_VIEW`/`ACTION_WEB_SEARCH` intents in `<queries>` so a handler can be checked; otherwise catch `ActivityNotFoundException` and drop the row.
+- Web search: always show a "Search the web for <query>" row pinned to the bottom whenever the query is non-empty (no weak-match heuristic). Fire `ACTION_WEB_SEARCH` first; if nothing handles it, fall back to `ACTION_VIEW` on a user-configurable search URL (default a privacy-respecting engine). The app performs no DNS or HTTP. Declare the `https` `ACTION_VIEW` and `ACTION_WEB_SEARCH` intents in `<queries>` so a handler can be checked; catch `ActivityNotFoundException` and hide the row.
 
 ## 7. Build pipeline and CI
 
@@ -224,7 +224,7 @@ Layers, cheapest first:
 - Fuzz (`cargo-fuzz`): `search` and store decode on adversarial bytes; nightly smoke plus longer scheduled runs.
 - Benchmarks (`criterion`): search over a committed 10k-entry fixture against the 5 ms budget; CI tracks regressions.
 - Golden fixtures: a checked-in synthetic dataset (very long names, Unicode, RTL, emoji, duplicate labels) shared by tests and manual runs.
-- Android instrumentation (`androidTest`): HOME role registration, app enumeration, launch intent, install/uninstall callback -> index update, set-as-default flow, web-search intent fires with an encoded query. Separate emulator-matrix workflow (API 29 and latest).
+- Android instrumentation (`androidTest`): HOME role registration, app enumeration, launch intent, install/uninstall callback -> index update, set-as-default flow, the web-search row is always present for a non-empty query, and the fired intent carries an encoded query with the `ACTION_WEB_SEARCH` -> `ACTION_VIEW` fallback. Separate emulator-matrix workflow (API 29 and latest).
 - APK invariants: the manifest/permission assertions from section 7, plus a smoke test that the app starts with no network permission granted.
 
 ## 9. LLM-assisted development
@@ -268,7 +268,7 @@ Total: roughly 3-4 weeks solo part-time to usable; M0-M3 gives daily-drivable bu
 - APK < 1.5 MB arm64-only, with a per-component budget (core `.so`, AndroidX, resources) tracked in CI. No JNA artifact (the JNA backend would add roughly 1.5 MB of code).
 - Manifest: zero dangerous permissions by default, and no exported component beyond the HOME activity and the optional accessibility service (exported only behind `BIND_ACCESSIBILITY_SERVICE`).
 - `just ci` green: `cargo fmt --check`, `clippy -D warnings`, `cargo test`, bindings-drift check, Gradle `lint`/unit tests, cross-compile, manifest-invariant check, size budget.
-- Web search opens the user's browser with a URL-encoded query; the release APK still requests no `INTERNET` permission.
+- Web search always offers a row for a non-empty query and opens the browser with a URL-encoded query; the release APK still requests no `INTERNET` permission.
 - Instrumentation tests pass on the API 29 + latest emulator matrix.
 - Clean `cargo audit`, `cargo deny`, scanner report with no high findings.
 - Reproducible build verified by a second builder.
