@@ -85,7 +85,7 @@ Build and supply chain:
 
 - R8 full mode, resource shrinking.
 - `cargo-deny` + `cargo-audit` in CI: planned for M6 (section 10); versions pinned then. `Cargo.lock` is committed and every build passes `--locked`.
-- Dependencies in core: `uniffi` (`default-features = false`), `uniffi-bindgen-kotlin-jni-runtime`, `nucleo-matcher`, `postcard`, `serde`, `thiserror`. Build-time only: `uniffi-bindgen-kotlin-jni`. Test-only: `proptest`, `tempfile`. Nothing else without review. No JNA.
+- Dependencies in core: `uniffi` (`default-features = false`), `uniffi-bindgen-kotlin-jni-runtime`, `nucleo-matcher`, `postcard`, `serde`, `thiserror`. Build-time only: `uniffi-bindgen-kotlin-jni`. Test/bench-only: `proptest`, `tempfile`, `criterion`. Nothing else without review. No JNA.
 - Gradle: AndroidX `core-ktx` + `recyclerview` and `kotlinx-coroutines-android`; `junit` is test-only. Dependency verification (`gradle/verification-metadata.xml`) is planned for M6.
 - Reproducible builds: fixed NDK version, `--remap-path-prefix`, `SOURCE_DATE_EPOCH`. Target F-Droid reproducible-build verification. Not yet implemented (M6).
 - Sign release with offline key. Publish APK + PGP signature + SHA256.
@@ -245,7 +245,7 @@ Layers, cheapest first:
 - Property tests (`proptest`): arbitrary query strings never panic; scores are finite and totally ordered; every returned `Hit.id` exists in the entry set.
 - Determinism: frecency decay takes a `trait Clock`; core logic never calls `SystemTime::now()`. Tests inject a fixed clock, so results are reproducible across machines.
 - Fuzz (`cargo-fuzz`, planned): `search`, the calculator parser and store decode on adversarial bytes; nightly smoke plus longer scheduled runs.
-- Benchmarks (`criterion`, planned): search over a committed 10k-entry fixture against the 5 ms budget; CI tracks regressions.
+- Benchmarks (`criterion`): `core/benches/search.rs` builds a deterministic 10k-entry catalogue (plus frecency on the first hundred) and times a 3-letter query, the empty query and a no-match query. On the host, release profile: about 2.8 ms, 1.7 ms and 0.9 ms respectively, inside the 5 ms budget. CI regression tracking is planned.
 - Fixtures: `core/tests/fixtures/labels.txt` is the small shared label list today; the adversarial golden set (very long names, RTL, emoji, duplicates) is planned.
 - Android instrumentation (`androidTest`, planned): HOME role registration, app enumeration, launch intent, install/uninstall callback -> index update, set-as-default flow, the web-search row for a non-empty query, and the fired intent carries an encoded query with the `ACTION_WEB_SEARCH` -> `ACTION_VIEW` fallback. Separate emulator-matrix workflow (API 33 and latest).
 - APK invariants: the manifest/permission assertions from section 7, plus a smoke test that the app starts with no network permission granted (planned).
@@ -274,7 +274,7 @@ Expect this repo to be built largely with LLM agents. Shape it for that:
 4. **M3, 3 d — done**: Frecency history + persistence, install/uninstall callbacks, icons.
 5. **M4, 2-3 d — done**: work profile/private space, badged icons, predictive back, TalkBack labels/large fonts and the settings screen.
 6. **M5, 2-3 d — done**: web search (outbound intent), the calculator, opt-in contacts and double-tap lock are in. Each stays behind a setting, each with its own permission rationale; double-tap lock additionally requires the user to enable the optional accessibility service.
-7. **M6, 3 d — partial**: hardening started: `cargo audit`, no-JNA and generated-bindings checks, the APK/`.so` size budget and the README threat model are in; `cargo deny`, reproducible build, scanner reports, fuzz/bench and `androidTest` remain.
+7. **M6, 3 d — partial**: hardening started: `cargo audit`, no-JNA and generated-bindings checks, the APK/`.so` size budget, the README threat model and a criterion benchmark for the 5 ms search budget are in; `cargo deny`, reproducible build, scanner reports, fuzz, CI benchmark tracking and `androidTest` remain.
 8. **M7 — open**: F-Droid metadata, signed release, changelog.
 
 Total: roughly 3-4 weeks solo part-time to usable; M0-M3 gives daily-drivable build.
@@ -299,4 +299,4 @@ Total: roughly 3-4 weeks solo part-time to usable; M0-M3 gives daily-drivable bu
 - Clean `cargo audit`, `cargo deny`, scanner report with no high findings.
 - Reproducible build verified by a second builder.
 
-Current state: the size, manifest, `./ci.sh` (including `cargo audit`), no-JNA, generated-bindings and web-search items hold; instrumentation, `cargo deny`, the reproducible-build comparison, fuzz/bench and the scanner are M6.
+Current state: the size, manifest, `./ci.sh` (including `cargo audit`), no-JNA, generated-bindings, search-budget benchmark and web-search items hold; instrumentation, `cargo deny`, the reproducible-build comparison, fuzz and the scanner are M6.

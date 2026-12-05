@@ -20,6 +20,7 @@ uniffi-bindgen-kotlin-jni = "0.33"
 uniffi-bindgen-kotlin-jni-runtime = "0.33"
 
 # dev
+criterion = "0.5"
 proptest = "1"
 tempfile = "3"
 
