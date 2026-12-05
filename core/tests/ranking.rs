@@ -12,6 +12,16 @@ fn app(id: &str, label: &str) -> Entry {
     }
 }
 
+fn contact(id: &str, label: &str) -> Entry {
+    Entry {
+        id: id.to_owned(),
+        label: label.to_owned(),
+        package: String::new(),
+        user: 0,
+        kind: Kind::Contact,
+    }
+}
+
 fn index(entries: Vec<Entry>) -> Index {
     let mut index = Index::new();
     index.set(entries);
@@ -104,6 +114,19 @@ fn unicode_and_rtl_labels_match() {
 
     let arabic = search(&idx, &History::default(), "متصفح", 10, 0);
     assert_eq!(arabic[0].id, "b");
+}
+
+#[test]
+fn contacts_answer_a_query_but_not_the_empty_list() {
+    let idx = index(vec![app("a", "Messages"), contact("contact/1", "Mom")]);
+
+    let typed = search(&idx, &History::default(), "mom", 10, 0);
+    assert_eq!(typed.len(), 1);
+    assert_eq!(typed[0].id, "contact/1");
+
+    let home_hits = search(&idx, &History::default(), "", 10, 0);
+    let home: Vec<_> = home_hits.iter().map(|hit| hit.id.as_str()).collect();
+    assert_eq!(home, ["a"], "contacts must not clutter the home list");
 }
 
 #[test]

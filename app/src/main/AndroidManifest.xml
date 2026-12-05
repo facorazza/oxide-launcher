@@ -5,6 +5,12 @@
       No INTERNET permission, ever. No QUERY_ALL_PACKAGES: a HOME app sees
       launchable activities through LauncherApps. See plan.md section 4.
     -->
+    <!--
+      Opt-in contact search. Requested at runtime only when the user turns the
+      feature on; off by default, and contact rows are never persisted.
+    -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+
     <queries>
         <intent>
             <action android:name="android.intent.action.VIEW" />

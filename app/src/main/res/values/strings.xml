@@ -11,6 +11,9 @@
     <string name="settings_web_search_summary">Offer a \u201cSearch the web\u201d row when the query is not empty.</string>
     <string name="settings_calculator">Calculator</string>
     <string name="settings_calculator_summary">Show the result of an arithmetic expression as you type. Tap it to copy.</string>
+    <string name="settings_contacts">Contacts</string>
+    <string name="settings_contacts_summary">Search contact names when the query is not empty. Off by default; needs the contacts permission. Names are not saved and never leave the device.</string>
+    <string name="settings_contacts_denied">Contacts permission is required to search contacts</string>
     <string name="settings_search_url">Search engine URL</string>
     <string name="settings_search_url_summary">Opened when no app handles the system search action. Must start with https:// and contain one {query} placeholder.</string>
     <string name="settings_search_url_hint">https://example.com/?q={query}</string>

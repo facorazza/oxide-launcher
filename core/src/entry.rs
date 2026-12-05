@@ -4,12 +4,15 @@ use serde::{Deserialize, Serialize};
 
 /// What kind of launchable a row is.
 ///
-/// Only [`Kind::App`] is produced today; the variant exists so shortcuts can be
-/// added later without a storage/format change.
+/// The shell produces [`Kind::App`] and, when the user opts in, [`Kind::Contact`].
+/// [`Kind::Shortcut`] is reserved for later. Contact rows are never persisted:
+/// [`crate::Core::flush`] drops them, and they are excluded from the empty-query
+/// list so the home screen stays a list of apps.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Enum)]
 pub enum Kind {
     App,
     Shortcut,
+    Contact,
 }
 
 /// One launchable, as enumerated by the shell.

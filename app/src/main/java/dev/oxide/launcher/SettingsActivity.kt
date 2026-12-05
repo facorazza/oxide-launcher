@@ -1,6 +1,8 @@
 package dev.oxide.launcher
 
+import android.Manifest
 import android.app.Activity
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -8,6 +10,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.Switch
 import android.widget.TextView
+import android.widget.Toast
 
 /**
  * The settings screen (plan.md section 6).
@@ -40,6 +43,23 @@ class SettingsActivity : Activity() {
         calculator.isChecked = settings.calculatorEnabled
         calculator.setOnCheckedChangeListener { _, checked ->
             settings.calculatorEnabled = checked
+        }
+
+        val contacts = findViewById<Switch>(R.id.contacts)
+        // A revoked permission wins over a stale preference.
+        if (!hasContactsPermission() && settings.contactsEnabled) settings.contactsEnabled = false
+        contacts.isChecked = settings.contactsEnabled && hasContactsPermission()
+        contacts.setOnCheckedChangeListener { button, checked ->
+            when {
+                !checked -> settings.contactsEnabled = false
+                hasContactsPermission() -> settings.contactsEnabled = true
+                else -> {
+                    // Stay off until the system answers; an "on" switch must mean
+                    // the feature works.
+                    button.isChecked = false
+                    requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), REQUEST_CONTACTS)
+                }
+            }
         }
 
         searchUrl.setText(settings.searchUrl)
@@ -77,5 +97,28 @@ class SettingsActivity : Activity() {
         }
         searchUrlError.text = message
         searchUrlError.visibility = View.VISIBLE
+    }
+
+    private fun hasContactsPermission(): Boolean =
+        checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQUEST_CONTACTS) return
+        val granted =
+            grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+        settings.contactsEnabled = granted
+        findViewById<Switch>(R.id.contacts).isChecked = granted
+        if (!granted) {
+            Toast.makeText(this, R.string.settings_contacts_denied, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private companion object {
+        const val REQUEST_CONTACTS = 1
     }
 }

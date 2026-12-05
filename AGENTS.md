@@ -52,3 +52,5 @@ wrapper properties, and the CI env; bump them in their own commits.
   scaffolding, and the `allow` for it is scoped to that one module.
 - Launch apps only through `LauncherApps`; never build an `Intent` from a
   stored string (plan.md section 4).
+- Read contacts only while the opt-in setting is on and `READ_CONTACTS` is
+  held; contact rows stay out of the store and history (plan.md section 4).

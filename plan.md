@@ -47,7 +47,11 @@ app/ (Kotlin)
   SearchAdapter           ListAdapter diffed by Entry.id
   WebSearch               outbound search intent; no network access
   CoreHolder              process-wide Core handle; off-main flush
-  (planned) SettingsActivity, ContactsProvider, LockService
+  Settings                app-private preferences: feature toggles + search template
+  SettingsActivity        exported="false" settings screen; contact permission flow
+  ContactsProvider        ContactsContract -> Entry -> core; owns the id -> contact map
+  ContactKey              provider contact id -> stable core id
+  (planned) LockService
 core/ (Rust, crate `launcher_core`, cdylib + rlib — top-level UniFFI crate)
   entry.rs                Entry/Kind: data the shell hands over
   index.rs                Vec<Entry>, add/remove/update
@@ -68,7 +72,7 @@ Data flow: shell enumerates apps, pushes `Entry{id, label, package, user, kind}`
 Manifest:
 
 - No `INTERNET`, no `QUERY_ALL_PACKAGES`. Use `LauncherApps.getActivityList()`; launcher role sees launchable apps without it.
-- `READ_CONTACTS` optional, runtime-requested, feature off by default.
+- `READ_CONTACTS`: opt-in contact search, requested at runtime only when the user enables it; off by default. Contact rows are never persisted (the core drops `Kind::Contact` on flush) and contact launches are not added to history, so names and ids stay in the provider.
 - Only `MainActivity` exported (HOME needs it). `SettingsActivity`, receivers, services: `exported="false"`. Dynamic receivers: `RECEIVER_NOT_EXPORTED`.
 - `android:allowBackup="false"`, `dataExtractionRules` excluding all. Or include only settings, never history.
 - `usesCleartextTraffic="false"`, `networkSecurityConfig` deny-all (defense in depth).
@@ -94,6 +98,7 @@ Threat list to cover in tests/review:
 - Shortcut/intent spoofing: launch only via `LauncherApps.startMainActivity` / `startShortcut`, never raw `Intent` from stored strings.
 - Persisted file tamper: postcard decode failure -> reset history, never crash.
 - Work profile / private space: keep `UserHandle` in `Entry`, never mix.
+- Contact exposure: read only while the opt-in setting is on and `READ_CONTACTS` is held; never baked into the store or history; launches open the system contact card by provider id, never a URI built from stored text.
 
 ## 5. Rust core details
 
@@ -194,7 +199,8 @@ Points:
 - Label: `Oxide Launcher` (`app_name`); the package id stays `dev.oxide.launcher`.
 - Web search: show a "Search the web for <query>" row pinned to the bottom whenever the query is non-empty (no weak-match heuristic), but only when a handler exists. Fire `ACTION_WEB_SEARCH` first; if nothing handles it, fall back to `ACTION_VIEW` on a configurable search URL (default a privacy-respecting engine). The app performs no DNS or HTTP. Declare the `https` `ACTION_VIEW` and `ACTION_WEB_SEARCH` intents in `<queries>` so `queryIntentActivities` can answer without `QUERY_ALL_PACKAGES`; catch `ActivityNotFoundException`/`SecurityException` and tell the user.
 - Calculator: when the query is a complete arithmetic expression, show `<expression> = <result>` as the first row, evaluated locally by the core's `calc` parser (no network, no permission). Tapping the row copies the result; `None` for anything incomplete, division by zero, or a non-finite result, so app names never produce a calculator row. The parser is total (no panics), caps input length and parenthesis depth, and rejects rather than guesses.
-- Settings: a small `exported="false"` activity with web-search and calculator toggles and the search-engine URL template. The template must be an absolute `https` URL with exactly one `{query}` placeholder; the shell substitutes `Uri.encode(query)` literally, so no format specifiers or alternate schemes reach the browser. Values live in app-private `SharedPreferences` (`allowBackup="false"`, so they never leave the device); an invalid edit is rejected and the last valid template stays active.
+- Contacts: opt-in and off by default. Enabling asks for `READ_CONTACTS` at runtime; a denied request leaves the feature off and says why. Names are read in the shell, sanitized like app labels, and ranked by the core; only a non-empty query can return them (the empty-query list excludes `Kind::Contact`). Tapping a row opens the system contact card; contact launches are not recorded and contact rows are never persisted. A content observer keeps the index current while the feature is on.
+- Settings: a small `exported="false"` activity with web-search, calculator and contacts toggles and the search-engine URL template. The template must be an absolute `https` URL with exactly one `{query}` placeholder; the shell substitutes `Uri.encode(query)` literally, so no format specifiers or alternate schemes reach the browser. Values live in app-private `SharedPreferences` (`allowBackup="false"`, so they never leave the device); an invalid edit is rejected and the last valid template stays active.
 
 ## 7. Build pipeline and CI
 
@@ -239,7 +245,7 @@ Layers, cheapest first:
 - Android instrumentation (`androidTest`, planned): HOME role registration, app enumeration, launch intent, install/uninstall callback -> index update, set-as-default flow, the web-search row for a non-empty query, and the fired intent carries an encoded query with the `ACTION_WEB_SEARCH` -> `ACTION_VIEW` fallback. Separate emulator-matrix workflow (API 33 and latest).
 - APK invariants: the manifest/permission assertions from section 7, plus a smoke test that the app starts with no network permission granted (planned).
 
-Current coverage: the host `cargo test` suite (ranking, decay/prune, persistence and corrupt-file recovery, calculator evaluation including depth/length limits and a proptest on arbitrary input, proptest on queries) plus JVM unit tests for `AppKey`, `LabelSanitizer` and `SearchUrl`. A manual emulator pass on API 36.1 (x86_64) covers enumeration, search, launch, frecency re-ranking, history across force-stop, the web-search intent, granting `ROLE_HOME`, the calculator row, and the settings screen (both toggles, URL validation error and reset to default). `androidTest` is not wired up yet.
+Current coverage: the host `cargo test` suite (ranking including contact exclusion, decay/prune, persistence and corrupt-file recovery including contact rows never reaching the store, calculator evaluation including depth/length limits and a proptest on arbitrary input, proptest on queries) plus JVM unit tests for `AppKey`, `ContactKey`, `LabelSanitizer` and `SearchUrl`. A manual emulator pass on API 36.1 (x86_64) covers enumeration, search, launch, frecency re-ranking, history across force-stop, the web-search intent, granting `ROLE_HOME`, the calculator row, the settings screen (all toggles, URL validation error and reset to default), and contacts (permission grant, denial, revocation, search, contact-card launch, and toggling off). `androidTest` is not wired up yet.
 
 ## 9. LLM-assisted development
 
@@ -262,7 +268,7 @@ Expect this repo to be built largely with LLM agents. Shape it for that:
 3. **M2, 3-4 d — done**: Android skeleton, HOME role, enumerate apps via `LauncherApps`, launch app, UniFFI wired, ABI builds.
 4. **M3, 3 d — done**: Frecency history + persistence, install/uninstall callbacks, icons.
 5. **M4, 2-3 d — done**: work profile/private space, badged icons, predictive back, TalkBack labels/large fonts and the settings screen.
-6. **M5, 2-3 d — partial**: web search (outbound intent) and the calculator are in; contacts and double-tap lock are open. Each stays behind a setting, each with its own permission rationale.
+6. **M5, 2-3 d — partial**: web search (outbound intent), the calculator and opt-in contacts are in; double-tap lock is open. Each stays behind a setting, each with its own permission rationale.
 7. **M6, 3 d — open**: hardening: `cargo deny`/`audit`, bindings-drift and no-JNA checks, size budget, reproducible build, scanner reports, fuzz/bench, `androidTest`, README threat model.
 8. **M7 — open**: F-Droid metadata, signed release, changelog.
 
@@ -279,8 +285,8 @@ Total: roughly 3-4 weeks solo part-time to usable; M0-M3 gives daily-drivable bu
 ## 12. Definition of done
 
 - Cold start to usable search < 300 ms on mid-range device.
-- APK < 1.5 MB arm64-only, with a per-component budget (core `.so`, AndroidX, resources) tracked in CI. No JNA artifact (the JNA backend would add roughly 1.5 MB of code). Current release: 993 KB, `lib/arm64-v8a/liblauncher_core.so` 608 KB.
-- Manifest: zero dangerous permissions by default, and no exported component beyond the HOME activity and the optional accessibility service (exported only behind `BIND_ACCESSIBILITY_SERVICE`).
+- APK < 1.5 MB arm64-only, with a per-component budget (core `.so`, AndroidX, resources) tracked in CI. No JNA artifact (the JNA backend would add roughly 1.5 MB of code). Current release: 1,010 KB, `lib/arm64-v8a/liblauncher_core.so` 608 KB.
+- Manifest: no dangerous permission is requested or used by default (`READ_CONTACTS` is declared for the opt-in contacts feature and requested only when enabled), and no exported component beyond the HOME activity and the optional accessibility service (exported only behind `BIND_ACCESSIBILITY_SERVICE`).
 - `./ci.sh` green: `cargo fmt --check`, `clippy -D warnings`, `cargo test`, Gradle `lint`/unit tests, cross-compile and the manifest-invariant check. Bindings-drift and the size budget join once M6 lands.
 - Web search offers a row for a non-empty query when enabled (the default) and opens the browser with a URL-encoded query; the release APK still requests no `INTERNET` permission.
 - The calculator evaluates arithmetic locally: complete expressions yield a result row, incomplete ones do not, and no permission or network is involved.

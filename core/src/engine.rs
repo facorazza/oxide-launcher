@@ -4,7 +4,7 @@
 //! through UniFFI. The clock is injected so tests are deterministic; the FFI
 //! constructor simply supplies [`SystemClock`].
 
-use crate::entry::Entry;
+use crate::entry::{Entry, Kind};
 use crate::history::{History, MAX_HISTORY_RECORDS};
 use crate::index::Index;
 use crate::search::{self, Hit};
@@ -131,13 +131,21 @@ impl Core {
     /// Write the current state to disk atomically.
     ///
     /// History is pruned first, so a long-lived install cannot grow the store
-    /// until it exceeds the size guard and stops persisting altogether.
+    /// until it exceeds the size guard and stops persisting altogether. Contact
+    /// rows are excluded: they are re-read from the provider on every start and
+    /// must not be copied into the launcher's own file.
     pub fn flush(&self) -> Result<(), CoreError> {
         let now = self.clock.now_secs();
         let snapshot = {
             let mut inner = self.lock();
             inner.history.prune(now, MAX_HISTORY_RECORDS);
-            Snapshot::from_parts(inner.index.iter().cloned().collect(), &inner.history)
+            let entries = inner
+                .index
+                .iter()
+                .filter(|entry| entry.kind != Kind::Contact)
+                .cloned()
+                .collect();
+            Snapshot::from_parts(entries, &inner.history)
         };
         store::save(&self.path, &snapshot).map_err(CoreError::from)
     }

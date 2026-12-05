@@ -1,5 +1,6 @@
 package dev.oxide.launcher
 
+import android.Manifest
 import android.app.Activity
 import android.app.ActivityManager
 import android.app.role.RoleManager
@@ -7,10 +8,13 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.LauncherApps
+import android.content.pm.PackageManager
+import android.database.ContentObserver
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.UserHandle
+import android.provider.ContactsContract
 import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
@@ -28,6 +32,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uniffi.launcher_core.Entry
+import uniffi.launcher_core.Kind
 
 /** The HOME activity: a search box over the Rust core's ranked results. */
 class MainActivity : Activity() {
@@ -35,15 +40,24 @@ class MainActivity : Activity() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private lateinit var repository: AppRepository
+    private lateinit var contacts: ContactsProvider
     private lateinit var adapter: SearchAdapter
     private lateinit var icons: IconLoader
     private lateinit var settings: Settings
     private lateinit var field: EditText
     private var entries: List<Entry> = emptyList()
     private var webSearchAvailable = false
+    private var initialLoadDone = false
+    private var contactsLoaded = false
+    private var observingContacts = false
 
     private val reloadHandler = Handler(Looper.getMainLooper())
     private val reload = Runnable { scope.launch { loadApps() } }
+
+    /** Contact edits, inserts and deletes; debounced like the app callbacks. */
+    private val contactObserver = object : ContentObserver(reloadHandler) {
+        override fun onChange(selfChange: Boolean) = scheduleReload()
+    }
 
     /**
      * Installs, uninstalls and updates. Debounced: one user action can fire
@@ -71,6 +85,7 @@ class MainActivity : Activity() {
         setContentView(R.layout.activity_main)
 
         repository = AppRepository(this)
+        contacts = ContactsProvider(this)
         icons = IconLoader(repository, launcherIconSize())
         settings = Settings(this)
         field = findViewById(R.id.search)
@@ -107,7 +122,6 @@ class MainActivity : Activity() {
         if (savedInstanceState == null) requestHomeRole()
 
         repository.observe(appsCallback, reloadHandler)
-        scope.launch { loadApps() }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -118,9 +132,16 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        // The settings screen can toggle web search or change its URL.
+        // The settings screen can toggle features or change the search URL.
         webSearchAvailable = WebSearch.available(this)
-        refresh()
+        if (!initialLoadDone || wantsContacts() != contactsLoaded) {
+            // First resume, or contacts were just enabled/revoked: the index
+            // changes, so re-enumerate. Otherwise the loaded index still holds.
+            initialLoadDone = true
+            scope.launch { loadApps() }
+        } else {
+            refresh()
+        }
     }
 
     private fun registerBackHandler() {
@@ -158,9 +179,37 @@ class MainActivity : Activity() {
 
     private suspend fun loadApps() {
         val apps = withContext(Dispatchers.IO) { repository.load() }
-        entries = apps
-        CoreHolder.core.setEntries(apps)
+        val includeContacts = wantsContacts()
+        val people = if (includeContacts) {
+            withContext(Dispatchers.IO) { contacts.load() }
+        } else {
+            emptyList()
+        }
+        entries = apps + people
+        CoreHolder.core.setEntries(entries)
+        contactsLoaded = includeContacts
+        syncContactObserver(includeContacts)
         refresh()
+    }
+
+    /** Contacts contribute only while the setting is on and the permission is held. */
+    private fun wantsContacts(): Boolean =
+        settings.contactsEnabled &&
+            checkSelfPermission(Manifest.permission.READ_CONTACTS) ==
+            PackageManager.PERMISSION_GRANTED
+
+    private fun syncContactObserver(enabled: Boolean) {
+        if (enabled == observingContacts) return
+        observingContacts = enabled
+        if (enabled) {
+            contentResolver.registerContentObserver(
+                ContactsContract.Contacts.CONTENT_URI,
+                true,
+                contactObserver,
+            )
+        } else {
+            contentResolver.unregisterContentObserver(contactObserver)
+        }
     }
 
     private fun refresh() {
@@ -170,7 +219,11 @@ class MainActivity : Activity() {
             CoreHolder.core.calculate(query)?.let { rows += SearchRow.Calc(query.trim(), it) }
         }
         for (hit in CoreHolder.core.search(query, LIMIT)) {
-            entries.firstOrNull { it.id == hit.id }?.let { rows += SearchRow.App(it) }
+            val entry = entries.firstOrNull { it.id == hit.id } ?: continue
+            rows += when (entry.kind) {
+                Kind.CONTACT -> SearchRow.Contact(entry)
+                else -> SearchRow.App(entry)
+            }
         }
         if (webSearchAvailable && settings.webSearchEnabled && query.isNotBlank()) {
             rows += SearchRow.WebSearch(query.trim())
@@ -191,6 +244,11 @@ class MainActivity : Activity() {
                     ?.setPrimaryClip(ClipData.newPlainText(getString(R.string.app_name), row.result))
                 Toast.makeText(this, getString(R.string.calc_copied, row.result), Toast.LENGTH_SHORT)
                     .show()
+            }
+            is SearchRow.Contact -> {
+                // Contact opens are not recorded: their ids stay out of the
+                // history file (plan.md section 4).
+                if (contacts.open(row.entry.id)) resetQuery()
             }
             is SearchRow.WebSearch -> {
                 if (!WebSearch.open(this, row.query, settings.searchUrl)) {
@@ -214,6 +272,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         repository.stopObserving(appsCallback)
+        syncContactObserver(false)
         reloadHandler.removeCallbacks(reload)
         icons.close()
         scope.cancel()

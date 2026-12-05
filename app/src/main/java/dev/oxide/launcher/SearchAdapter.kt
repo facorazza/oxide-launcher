@@ -44,6 +44,12 @@ class SearchAdapter(
                         }
                     }
                 }
+                is SearchRow.Contact -> {
+                    label.text = row.entry.label
+                    icon.visibility = View.VISIBLE
+                    icon.setImageResource(R.drawable.ic_person)
+                    itemView.tag = null
+                }
                 is SearchRow.Calc -> {
                     label.text = itemView.context.getString(R.string.calc_result, row.query, row.result)
                     icon.visibility = View.GONE
@@ -63,6 +69,8 @@ class SearchAdapter(
     private object Diff : DiffUtil.ItemCallback<SearchRow>() {
         override fun areItemsTheSame(oldItem: SearchRow, newItem: SearchRow): Boolean = when {
             oldItem is SearchRow.App && newItem is SearchRow.App ->
+                oldItem.entry.id == newItem.entry.id
+            oldItem is SearchRow.Contact && newItem is SearchRow.Contact ->
                 oldItem.entry.id == newItem.entry.id
             oldItem is SearchRow.Calc && newItem is SearchRow.Calc -> true
             oldItem is SearchRow.WebSearch && newItem is SearchRow.WebSearch -> true

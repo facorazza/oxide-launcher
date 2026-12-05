@@ -20,6 +20,16 @@ fn app(id: &str, label: &str) -> Entry {
     }
 }
 
+fn contact(id: &str, label: &str) -> Entry {
+    Entry {
+        id: id.to_owned(),
+        label: label.to_owned(),
+        package: String::new(),
+        user: 0,
+        kind: Kind::Contact,
+    }
+}
+
 #[test]
 fn launching_promotes_an_app_among_equal_labels() {
     let dir = tempfile::tempdir().unwrap();
@@ -58,4 +68,20 @@ fn calculate_exposes_the_calculator_to_the_shell() {
         Some("14".to_owned())
     );
     assert_eq!(core.calculate("not maths".to_owned()), None);
+}
+
+#[test]
+fn contact_rows_are_never_written_to_the_store() {
+    let dir = tempfile::tempdir().unwrap();
+    {
+        let core = Core::with_clock(dir.path(), Box::new(FixedClock(1_000))).unwrap();
+        core.set_entries(vec![app("a", "Alpha"), contact("contact/1", "Mom")]);
+        core.flush().unwrap();
+    }
+
+    // Reopening without a shell re-enumeration must not bring the contact back:
+    // the provider is the only source of contact data.
+    let core = Core::with_clock(dir.path(), Box::new(FixedClock(1_000))).unwrap();
+    assert!(core.search("mom".to_owned(), 10).is_empty());
+    assert_eq!(core.search("alpha".to_owned(), 10).len(), 1);
 }

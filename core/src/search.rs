@@ -1,6 +1,6 @@
 //! Fuzzy + frecency ranking.
 
-use crate::entry::Entry;
+use crate::entry::{Entry, Kind};
 use crate::history::History;
 use crate::index::Index;
 use nucleo_matcher::pattern::{AtomKind, CaseMatching, Normalization, Pattern};
@@ -79,10 +79,11 @@ pub fn search(index: &Index, history: &History, query: &str, limit: usize, now: 
         .collect()
 }
 
-/// Empty-query ranking: most-frecency first.
+/// Empty-query ranking: most-frecency first. Contacts answer a typed query
+/// only; the home list stays a list of apps.
 fn top_by_frecency(index: &Index, history: &History, limit: usize, now: u64) -> Vec<Hit> {
     let mut scored: Vec<(u32, &str, &str, &Entry)> = Vec::new();
-    for entry in index.iter() {
+    for entry in index.iter().filter(|entry| entry.kind != Kind::Contact) {
         let frecency = history.decayed(&entry.id, now);
         scored.push((frecency, entry.label.as_str(), entry.id.as_str(), entry));
     }
