@@ -1,21 +1,33 @@
 package dev.oxide.launcher
 
+import android.app.Activity
+import android.app.Instrumentation.ActivityResult
+import android.app.SearchManager
 import android.app.role.RoleManager
 import android.content.Context
+import android.content.Intent
 import android.os.SystemClock
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.typeText
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.intent.Intents
+import androidx.test.espresso.intent.Intents.intended
+import androidx.test.espresso.intent.Intents.intending
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.hamcrest.Matchers.allOf
 import org.hamcrest.Matchers.containsString
+import org.junit.After
 import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.BeforeClass
@@ -35,6 +47,12 @@ class MainActivityTest {
     @Before
     fun wakeDevice() {
         TestDevice.wake()
+        Intents.init()
+    }
+
+    @After
+    fun releaseIntents() {
+        Intents.release()
     }
 
     @Test
@@ -68,6 +86,29 @@ class MainActivityTest {
                 .getString(R.string.search_web, "hello")
             onView(withText(row)).check(matches(isDisplayed()))
         }
+    }
+
+    @Test
+    fun web_search_intent_carries_the_query() {
+        // Too short to match every app, so the web row is the only result and
+        // no scrolling is needed.
+        val query = "qzx"
+        intending(hasAction(Intent.ACTION_WEB_SEARCH))
+            .respondWith(ActivityResult(Activity.RESULT_OK, null))
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            onView(withId(R.id.search)).perform(typeText(query))
+            val row = ApplicationProvider.getApplicationContext<Context>()
+                .getString(R.string.search_web, query)
+            onView(withText(row)).perform(click())
+        }
+
+        intended(
+            allOf(
+                hasAction(Intent.ACTION_WEB_SEARCH),
+                hasExtra(SearchManager.QUERY, query),
+            ),
+        )
     }
 
     private fun waitForRows(scenario: ActivityScenario<MainActivity>, minimum: Int) {
