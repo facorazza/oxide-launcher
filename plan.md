@@ -2,7 +2,7 @@
 
 Name: **Oxide Launcher**, package `dev.oxide.launcher`.
 Goal: minimal launcher. Type letters, launch app. No network. Small. Auditable.
-Status: M0-M3 are implemented and run on an API 36 emulator; M4-M7 are open (section 10).
+Status: M0-M5 are implemented and run on an API 36 emulator; M6 is in progress; M7 is open (section 10).
 
 ## 0. Decisions
 
@@ -38,6 +38,7 @@ Honest tradeoffs:
 ## 3. Architecture
 
 ```
+README.md                 short overview, permissions and threat model
 app/ (Kotlin)
   MainActivity            HOME activity, search box + result list, role prompt
   AppRepository           LauncherApps -> list of Entry -> core; owns the id -> component map
@@ -220,16 +221,18 @@ CI (GitHub Actions), required on every PR. Pin actions by commit SHA; cache with
 
 Implemented today (`.github/workflows/ci.yml`):
 
-- Rust: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo test --workspace --locked` (includes doc tests), `cargo build --workspace --release --locked`.
+- Rust: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo test --workspace --locked` (includes doc tests), `cargo build --workspace --release --locked`, and `cargo audit` against `Cargo.lock`.
 - Android: `./gradlew :app:lintDebug :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease`. The Gradle Rust tasks run `cargo ndk` and `bindgen` themselves; debug packages arm64-v8a + x86_64, release arm64 only.
 - Manifest invariant: `aapt2 dump permissions` on the release APK fails the job if `INTERNET` appears. This is the plan's headline claim, so it is enforced, not documented.
-- `./ci.sh` runs the same Rust and Android checks locally, and is the command agents run before finishing.
+- Size budget: the release APK must stay at or under 1.5 MB (1,572,864 bytes) and `liblauncher_core.so` at or under 800 KB.
+- No-JNA assertion: the release runtime classpath is scanned for `net.java.dev.jna`.
+- Generated bindings are never committed: CI fails if `core/generated` is tracked.
+- `./ci.sh` runs the same Rust and Android checks locally (including `cargo audit`), and is the command agents run before finishing.
 
 Planned (M6):
 
-- `cargo deny check`, `cargo audit`; bindings-drift check (regenerate, `git diff --exit-code`).
-- No-JNA assertion on the runtime classpath (guards the JNI-backend decision).
-- Size budget with a per-ABI `.so` report; reproducible-build comparison; `apkanalyzer`/MobSF scan.
+- `cargo deny check` for licences and duplicate/unknown sources; bindings reproducibility (regenerate and compare output byte-for-byte).
+- Reproducible-build comparison; `apkanalyzer`/MobSF scan.
 - Nightly `cargo fuzz` smoke and `cargo bench` trend; signed artifacts (APK + SHA256 + PGP) on tags.
 
 CI is the source of truth: a change is not done until `./ci.sh` passes locally and the PR pipeline is green.
@@ -271,7 +274,7 @@ Expect this repo to be built largely with LLM agents. Shape it for that:
 4. **M3, 3 d — done**: Frecency history + persistence, install/uninstall callbacks, icons.
 5. **M4, 2-3 d — done**: work profile/private space, badged icons, predictive back, TalkBack labels/large fonts and the settings screen.
 6. **M5, 2-3 d — done**: web search (outbound intent), the calculator, opt-in contacts and double-tap lock are in. Each stays behind a setting, each with its own permission rationale; double-tap lock additionally requires the user to enable the optional accessibility service.
-7. **M6, 3 d — open**: hardening: `cargo deny`/`audit`, bindings-drift and no-JNA checks, size budget, reproducible build, scanner reports, fuzz/bench, `androidTest`, README threat model.
+7. **M6, 3 d — partial**: hardening started: `cargo audit`, no-JNA and generated-bindings checks, the APK/`.so` size budget and the README threat model are in; `cargo deny`, reproducible build, scanner reports, fuzz/bench and `androidTest` remain.
 8. **M7 — open**: F-Droid metadata, signed release, changelog.
 
 Total: roughly 3-4 weeks solo part-time to usable; M0-M3 gives daily-drivable build.
@@ -289,11 +292,11 @@ Total: roughly 3-4 weeks solo part-time to usable; M0-M3 gives daily-drivable bu
 - Cold start to usable search < 300 ms on mid-range device.
 - APK < 1.5 MB arm64-only, with a per-component budget (core `.so`, AndroidX, resources) tracked in CI. No JNA artifact (the JNA backend would add roughly 1.5 MB of code). Current release: 1,012 KB, `lib/arm64-v8a/liblauncher_core.so` 608 KB.
 - Manifest: no dangerous permission is requested or used by default (`READ_CONTACTS` is declared for the opt-in contacts feature and requested only when enabled), and no exported component beyond the HOME activity and the optional accessibility service (exported only behind `BIND_ACCESSIBILITY_SERVICE`).
-- `./ci.sh` green: `cargo fmt --check`, `clippy -D warnings`, `cargo test`, Gradle `lint`/unit tests, cross-compile and the manifest-invariant check. Bindings-drift and the size budget join once M6 lands.
+- `./ci.sh` green: `cargo fmt --check`, `clippy -D warnings`, `cargo test`, `cargo audit`, Gradle `lint`/unit tests, cross-compile, the manifest-invariant check and the size budget.
 - Web search offers a row for a non-empty query when enabled (the default) and opens the browser with a URL-encoded query; the release APK still requests no `INTERNET` permission.
 - The calculator evaluates arithmetic locally: complete expressions yield a result row, incomplete ones do not, and no permission or network is involved.
 - Instrumentation tests pass on the API 33 + latest emulator matrix.
 - Clean `cargo audit`, `cargo deny`, scanner report with no high findings.
 - Reproducible build verified by a second builder.
 
-Current state: the size, manifest, `./ci.sh` (minus the not-yet-wired checks) and web-search items hold; instrumentation, `cargo deny`/`audit`, the size budget, reproducible-build comparison and the scanner are M6.
+Current state: the size, manifest, `./ci.sh` (including `cargo audit`), no-JNA, generated-bindings and web-search items hold; instrumentation, `cargo deny`, the reproducible-build comparison, fuzz/bench and the scanner are M6.

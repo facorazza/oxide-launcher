@@ -23,10 +23,11 @@ app/         Android shell in Kotlin (HOME activity, LauncherApps, web search)
 
 `./ci.sh` is the one entry point; it runs exactly what CI runs.
 
-- `./ci.sh` — fmt check, clippy `-D warnings`, `cargo test`, Android lint + JVM
-  unit tests. Run it before you finish a change.
+- `./ci.sh` — fmt check, clippy `-D warnings`, `cargo test`, `cargo audit`,
+  Android lint + JVM unit tests. Run it before you finish a change.
 - `cargo test --workspace --locked` — host test suite only
 - `cargo clippy --workspace --all-targets --locked -- -D warnings` — lint only
+- `cargo audit` — RustSec advisories against `Cargo.lock`
 - `cargo fmt --all` / `cargo fmt --all -- --check` — format / verify
 - `cargo run -p bindgen -- bindings src:launcher_core core/generated` —
   regenerate the Kotlin bindings (never commit the output)

@@ -13,6 +13,7 @@ env:
   CARGO_NDK_VERSION: "4.1.2"
   ANDROID_NDK_VERSION: "27.1.12297006"
   BUILD_TOOLS_VERSION: "35.0.0"
+  CARGO_AUDIT_VERSION: "0.22.2"
 
 jobs:
   rust:
@@ -28,6 +29,10 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
       - run: cargo build --workspace --release --locked
+      - name: Audit dependencies
+        run: |
+          cargo install cargo-audit --version "$CARGO_AUDIT_VERSION" --locked
+          cargo audit
 
   android:
     name: android app
@@ -57,5 +62,29 @@ jobs:
           if "$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/aapt2" dump permissions "$apk" \
               | grep -q android.permission.INTERNET; then
             echo "release APK requests INTERNET" >&2
+            exit 1
+          fi
+      # plan.md section 12: 1.5 MB total, and the core .so stays within 800 KB.
+      - name: Release APK stays inside the size budget
+        run: |
+          apk=$(find app/build/outputs/apk/release -name '*.apk' | head -n 1)
+          bytes=$(stat -c%s "$apk")
+          echo "release APK: $bytes bytes (limit 1572864)"
+          test "$bytes" -le 1572864
+          so=$(unzip -l "$apk" | awk '/liblauncher_core\.so$/ { print $1; exit }')
+          echo "core .so: $so bytes (limit 819200)"
+          test -n "$so"
+          test "$so" -le 819200
+      - name: No JNA on the runtime classpath
+        run: |
+          if ./gradlew :app:dependencies --configuration releaseRuntimeClasspath --no-daemon \
+              | grep -q 'net.java.dev.jna'; then
+            echo "JNA appeared on the release runtime classpath" >&2
+            exit 1
+          fi
+      - name: Generated bindings are not committed
+        run: |
+          if git ls-files core/generated | grep -q .; then
+            echo "core/generated is tracked; generated bindings must not be committed" >&2
             exit 1
           fi

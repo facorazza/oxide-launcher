@@ -6,4 +6,7 @@ cd "$(dirname "$0")"
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
+# Advisory database against Cargo.lock; warnings (e.g. unmaintained) do not
+# fail, but vulnerabilities do.
+cargo audit
 ./gradlew :app:lintDebug :app:testDebugUnitTest
