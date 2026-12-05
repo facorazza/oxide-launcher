@@ -57,6 +57,13 @@ jobs:
       # assembleRelease also runs R8, which is what validates the keep rules
       # for the JNI boundary.
       - run: ./gradlew :app:lintDebug :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease --no-daemon
+      # A clean rebuild must produce the same unsigned APK byte-for-byte.
+      - name: Release build is reproducible
+        run: |
+          apk=$(find app/build/outputs/apk/release -name '*.apk' | head -n 1)
+          cp "$apk" /tmp/apk-first
+          ./gradlew clean :app:assembleRelease --no-daemon
+          cmp /tmp/apk-first app/build/outputs/apk/release/app-release-unsigned.apk
       # plan.md section 7: the headline claim is enforced, not documented.
       - name: Release APK requests no INTERNET permission
         run: |
