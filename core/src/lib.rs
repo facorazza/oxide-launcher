@@ -32,7 +32,7 @@ pub use entry::{Entry, Kind};
 pub use history::{DECAY_PERIOD_SECS, History, HistoryEntry};
 pub use index::Index;
 pub use search::{Hit, search};
-pub use store::{STORE_VERSION, Snapshot, load, save};
+pub use store::{STORE_VERSION, Snapshot, decode, load, save};
 
 /// The generated JNI scaffolding, produced by `build.rs`.
 ///

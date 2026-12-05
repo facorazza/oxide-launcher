@@ -59,7 +59,16 @@ pub fn load(path: &Path) -> Option<Snapshot> {
         return None;
     }
     let bytes = fs::read(path).ok()?;
-    let snapshot: Snapshot = postcard::from_bytes(&bytes).ok()?;
+    decode(&bytes)
+}
+
+/// Decode a stored snapshot, accepting only the current version and a sane
+/// size. Kept public so the fuzzer can drive it without touching the disk.
+pub fn decode(bytes: &[u8]) -> Option<Snapshot> {
+    if bytes.len() as u64 > MAX_FILE_BYTES {
+        return None;
+    }
+    let snapshot: Snapshot = postcard::from_bytes(bytes).ok()?;
     (snapshot.version == STORE_VERSION).then_some(snapshot)
 }
 

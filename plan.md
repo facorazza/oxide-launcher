@@ -64,6 +64,7 @@ core/ (Rust, crate `launcher_core`, cdylib + rlib — top-level UniFFI crate)
   lib.rs                  re-exports + include! of the JNI scaffolding
   build.rs                uniffi_bindgen_kotlin_jni::generate_scaffolding() (JNI, no JNA)
 bindgen/ (Rust, bin crate)  uniffi-bindgen-kotlin-jni `bindings` binary
+fuzz/ (Rust, not in the workspace)  cargo-fuzz targets: search, calc, store
 ```
 
 Data flow: shell enumerates apps, pushes `Entry{id, label, package, user, kind}` to core. Query string in, ranked `Vec<Hit>` out. Shell resolves id -> intent, launches, calls `core.record_launch(id)`.
@@ -233,7 +234,7 @@ Implemented today (`.github/workflows/ci.yml`):
 Planned (M6):
 
 - `apkanalyzer`/MobSF scan.
-- Nightly `cargo fuzz` smoke and CI benchmark trend; signed artifacts (APK + SHA256 + PGP) on tags.
+- CI benchmark tracking; signed artifacts (APK + SHA256 + PGP) on tags.
 
 CI is the source of truth: a change is not done until `./ci.sh` passes locally and the PR pipeline is green.
 
@@ -244,7 +245,7 @@ Layers, cheapest first:
 - Host unit tests (`cargo test`, no Android): index add/remove/update, ranking order, score normalization, tie-breaks, empty query, unicode/RTL/emoji labels, corrupt-file recovery. Label sanitization (control/format chars, truncation) is covered by JVM unit tests because it lives in the shell.
 - Property tests (`proptest`): arbitrary query strings never panic; scores are finite and totally ordered; every returned `Hit.id` exists in the entry set.
 - Determinism: frecency decay takes a `trait Clock`; core logic never calls `SystemTime::now()`. Tests inject a fixed clock, so results are reproducible across machines.
-- Fuzz (`cargo-fuzz`, planned): `search`, the calculator parser and store decode on adversarial bytes; nightly smoke plus longer scheduled runs.
+- Fuzz (`cargo-fuzz`): `fuzz/fuzz_targets/{search,calc,store}.rs` drive arbitrary queries, calculator input and stored bytes through the same code paths the app uses; `store::decode` is public so the decoder can be fuzzed in memory. A nightly workflow runs each target for 60 seconds (`-max_total_time=60`); run a longer pass locally when touching those paths. Corpora and artifacts stay ignored.
 - Benchmarks (`criterion`): `core/benches/search.rs` builds a deterministic 10k-entry catalogue (plus frecency on the first hundred) and times a 3-letter query, the empty query and a no-match query. On the host, release profile: about 2.8 ms, 1.7 ms and 0.9 ms respectively, inside the 5 ms budget. CI regression tracking is planned.
 - Fixtures: `core/tests/fixtures/labels.txt` is the small shared label list today; the adversarial golden set (very long names, RTL, emoji, duplicates) is planned.
 - Android instrumentation (`androidTest`, planned): HOME role registration, app enumeration, launch intent, install/uninstall callback -> index update, set-as-default flow, the web-search row for a non-empty query, and the fired intent carries an encoded query with the `ACTION_WEB_SEARCH` -> `ACTION_VIEW` fallback. Separate emulator-matrix workflow (API 33 and latest).
@@ -274,7 +275,7 @@ Expect this repo to be built largely with LLM agents. Shape it for that:
 4. **M3, 3 d — done**: Frecency history + persistence, install/uninstall callbacks, icons.
 5. **M4, 2-3 d — done**: work profile/private space, badged icons, predictive back, TalkBack labels/large fonts and the settings screen.
 6. **M5, 2-3 d — done**: web search (outbound intent), the calculator, opt-in contacts and double-tap lock are in. Each stays behind a setting, each with its own permission rationale; double-tap lock additionally requires the user to enable the optional accessibility service.
-7. **M6, 3 d — partial**: hardening started: `cargo audit`, `cargo deny`, no-JNA, generated-bindings and bindings-reproducibility checks, the APK/`.so` size budget, a reproducible release build, the README threat model and a criterion benchmark for the 5 ms search budget are in; scanner reports, fuzz, CI benchmark tracking and `androidTest` remain.
+7. **M6, 3 d — partial**: hardening started: `cargo audit`, `cargo deny`, no-JNA, generated-bindings and bindings-reproducibility checks, the APK/`.so` size budget, a reproducible release build, the README threat model, a criterion benchmark for the 5 ms search budget and a nightly fuzz smoke are in; the scanner report, CI benchmark tracking and `androidTest` remain.
 8. **M7 — open**: F-Droid metadata, signed release, changelog.
 
 Total: roughly 3-4 weeks solo part-time to usable; M0-M3 gives daily-drivable build.
@@ -296,7 +297,7 @@ Total: roughly 3-4 weeks solo part-time to usable; M0-M3 gives daily-drivable bu
 - Web search offers a row for a non-empty query when enabled (the default) and opens the browser with a URL-encoded query; the release APK still requests no `INTERNET` permission.
 - The calculator evaluates arithmetic locally: complete expressions yield a result row, incomplete ones do not, and no permission or network is involved.
 - Instrumentation tests pass on the API 33 + latest emulator matrix.
-- Clean `cargo audit`, `cargo deny`, scanner report with no high findings.
+- Clean `cargo audit` (warnings reviewed), `cargo deny`, scanner report with no high findings, and a clean nightly fuzz smoke.
 - Reproducible build: two clean builds produce byte-identical unsigned APKs.
 
-Current state: the size, manifest, `./ci.sh` (including `cargo audit`, `cargo deny` and bindings reproducibility), no-JNA, generated-bindings, search-budget benchmark, reproducible-build and web-search items hold; instrumentation, fuzz, CI benchmark tracking and the scanner are M6.
+Current state: the size, manifest, `./ci.sh` (including `cargo audit`, `cargo deny` and bindings reproducibility), no-JNA, generated-bindings, search-budget benchmark, reproducible-build, fuzz and web-search items hold; instrumentation, CI benchmark tracking and the scanner are M6.

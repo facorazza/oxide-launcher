@@ -16,6 +16,7 @@ core/        Rust crate `launcher_core` — the core, host-testable
   engine.rs    Core, the stateful facade (exported over UniFFI)
   build.rs     generates the JNI scaffolding included by lib.rs
 bindgen/     Rust binary that generates the Kotlin bindings (JNI backend)
+fuzz/        cargo-fuzz targets (search, calc, store); own workspace
 app/         Android shell in Kotlin (HOME activity, LauncherApps, web search)
 ```
 
@@ -30,6 +31,8 @@ app/         Android shell in Kotlin (HOME activity, LauncherApps, web search)
 - `cargo audit` — RustSec advisories against `Cargo.lock`
 - `cargo deny check` — licences, duplicate/wildcard requirements, sources
 - `cargo bench --bench search` — search latency on a generated 10k catalogue
+- `cargo +nightly fuzz run search` (and `calc`, `store`) — fuzz a target; the
+  nightly workflow runs each one for 60 seconds
 - `cargo fmt --all` / `cargo fmt --all -- --check` — format / verify
 - `cargo run -p bindgen -- bindings src:launcher_core core/generated` —
   regenerate the Kotlin bindings (never commit the output)
