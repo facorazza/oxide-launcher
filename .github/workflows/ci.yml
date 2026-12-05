@@ -64,16 +64,11 @@ jobs:
           cp "$apk" /tmp/apk-first
           ./gradlew clean :app:assembleRelease --no-daemon
           cmp /tmp/apk-first app/build/outputs/apk/release/app-release-unsigned.apk
-      # plan.md section 7: the headline claim is enforced, not documented.
-      - name: Release APK requests no INTERNET permission
+      # plan.md sections 4 and 7: the inventory is enforced, not documented.
+      - name: Release APK matches the manifest inventory
         run: |
           apk=$(find app/build/outputs/apk/release -name '*.apk' | head -n 1)
-          "$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/aapt2" dump permissions "$apk"
-          if "$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/aapt2" dump permissions "$apk" \
-              | grep -q android.permission.INTERNET; then
-            echo "release APK requests INTERNET" >&2
-            exit 1
-          fi
+          python3 scripts/apk-audit.py "$apk"
       # plan.md section 12: 1.5 MB total, and the core .so stays within 800 KB.
       - name: Release APK stays inside the size budget
         run: |

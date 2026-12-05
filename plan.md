@@ -85,10 +85,10 @@ Manifest:
 Build and supply chain:
 
 - R8 full mode, resource shrinking.
-- `cargo-deny` + `cargo-audit` in CI: planned for M6 (section 10); versions pinned then. `Cargo.lock` is committed and every build passes `--locked`.
+- `cargo-deny` + `cargo-audit` in CI (`ci.sh` and the PR workflow). `Cargo.lock` is committed and every build passes `--locked`.
 - Dependencies in core: `uniffi` (`default-features = false`), `uniffi-bindgen-kotlin-jni-runtime`, `nucleo-matcher`, `postcard`, `serde`, `thiserror`. Build-time only: `uniffi-bindgen-kotlin-jni`. Test/bench-only: `proptest`, `tempfile`, `criterion`. Nothing else without review. No JNA.
-- Gradle: AndroidX `core-ktx` + `recyclerview` and `kotlinx-coroutines-android`; `junit` is test-only. Dependency verification (`gradle/verification-metadata.xml`) is planned for M6.
-- Reproducible builds: fixed NDK version, `--remap-path-prefix`, `SOURCE_DATE_EPOCH`. Target F-Droid reproducible-build verification. Not yet implemented (M6).
+- Gradle: AndroidX `core-ktx` + `recyclerview` and `kotlinx-coroutines-android`; `junit` is test-only. `androidx.profileinstaller` and `androidx.startup` are excluded from every configuration: the launcher ships no baseline profile or startup initialiser, and their manifest components would otherwise appear in the release APK. Dependency verification (`gradle/verification-metadata.xml`) is planned for M6.
+- Reproducible builds: fixed NDK version, `--remap-path-prefix`, `SOURCE_DATE_EPOCH`. Two clean release builds are compared byte-for-byte in CI today; target F-Droid reproducible-build verification.
 - Sign release with offline key. Publish APK + PGP signature + SHA256.
 - `unsafe` in Rust core: `#![deny(unsafe_code)]`. The generated JNI scaffolding contains `unsafe` (and is edition-2021-style), so `forbid` is impossible; it is included in a module with `#[allow(unsafe_code)]` + `#[allow(unsafe_op_in_unsafe_fn)]`. Everything hand-written stays denied.
 
@@ -224,7 +224,7 @@ Implemented today (`.github/workflows/ci.yml`):
 
 - Rust: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo test --workspace --locked` (includes doc tests), `cargo build --workspace --release --locked`, `cargo audit` against `Cargo.lock`, and `cargo deny check` for licences, duplicate/wildcard requirements and unknown sources.
 - Android: `./gradlew :app:lintDebug :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease`. The Gradle Rust tasks run `cargo ndk` and `bindgen` themselves; debug packages arm64-v8a + x86_64, release arm64 only. Test-only Android dependencies are `androidx.test:runner`, `androidx.test.ext:junit`, `espresso-core` and `espresso-intents`; they are not in the app.
-- Manifest invariant: `aapt2 dump permissions` on the release APK fails the job if `INTERNET` appears. This is the plan's headline claim, so it is enforced, not documented.
+- Manifest invariant: `scripts/apk-audit.py` reads the release APK with `aapt2` and fails on any permission outside the inventory (`READ_CONTACTS` plus AndroidX's synthetic receiver permission; `INTERNET` and `QUERY_ALL_PACKAGES` are called out explicitly), any component outside the declared activities/services, a debuggable or backup-enabled application, cleartext traffic, or an APK over 1.5 MB. Providers and receivers are expected to be absent, so a dependency that quietly adds one fails the build.
 - Size budget: the release APK must stay at or under 1.5 MB (1,572,864 bytes) and `liblauncher_core.so` at or under 800 KB.
 - No-JNA assertion: the release runtime classpath is scanned for `net.java.dev.jna`.
 - Generated bindings are never committed: CI fails if `core/generated` is tracked, and regenerating them must match the Gradle output byte-for-byte.
@@ -234,7 +234,7 @@ Implemented today (`.github/workflows/ci.yml`):
 
 Planned (M6):
 
-- `apkanalyzer`/MobSF scan.
+- A MobSF (or equivalent) report alongside the deterministic APK audit.
 - CI benchmark tracking; signed artifacts (APK + SHA256 + PGP) on tags.
 
 CI is the source of truth: a change is not done until `./ci.sh` passes locally and the PR pipeline is green.
@@ -276,7 +276,7 @@ Expect this repo to be built largely with LLM agents. Shape it for that:
 4. **M3, 3 d — done**: Frecency history + persistence, install/uninstall callbacks, icons.
 5. **M4, 2-3 d — done**: work profile/private space, badged icons, predictive back, TalkBack labels/large fonts and the settings screen.
 6. **M5, 2-3 d — done**: web search (outbound intent), the calculator, opt-in contacts and double-tap lock are in. Each stays behind a setting, each with its own permission rationale; double-tap lock additionally requires the user to enable the optional accessibility service.
-7. **M6, 3 d — partial**: hardening started: `cargo audit`, `cargo deny`, no-JNA, generated-bindings and bindings-reproducibility checks, the APK/`.so` size budget, a reproducible release build, the README threat model, a criterion benchmark for the 5 ms search budget, a nightly fuzz smoke and an API 33 instrumentation job (including the fired web-search intent) are in; the scanner report, CI benchmark tracking, the remaining instrumentation cases and the latest-API leg remain.
+7. **M6, 3 d — partial**: hardening started: `cargo audit`, `cargo deny`, no-JNA, generated-bindings and bindings-reproducibility checks, the APK/`.so` size budget, a deterministic APK audit, a reproducible release build, the README threat model, a criterion benchmark for the 5 ms search budget, a nightly fuzz smoke and an API 33 instrumentation job (including the fired web-search intent) are in; a third-party scanner report, CI benchmark tracking, the remaining instrumentation cases and the latest-API leg remain.
 8. **M7 — open**: F-Droid metadata, signed release, changelog.
 
 Total: roughly 3-4 weeks solo part-time to usable; M0-M3 gives daily-drivable build.
@@ -292,7 +292,7 @@ Total: roughly 3-4 weeks solo part-time to usable; M0-M3 gives daily-drivable bu
 ## 12. Definition of done
 
 - Cold start to usable search < 300 ms on mid-range device.
-- APK < 1.5 MB arm64-only, with a per-component budget (core `.so`, AndroidX, resources) tracked in CI. No JNA artifact (the JNA backend would add roughly 1.5 MB of code). Current release: 1,012 KB, `lib/arm64-v8a/liblauncher_core.so` 608 KB.
+- APK < 1.5 MB arm64-only, with a per-component budget (core `.so`, AndroidX, resources) tracked in CI. No JNA artifact (the JNA backend would add roughly 1.5 MB of code). Current release: 995 KB, `lib/arm64-v8a/liblauncher_core.so` 608 KB.
 - Manifest: no dangerous permission is requested or used by default (`READ_CONTACTS` is declared for the opt-in contacts feature and requested only when enabled), and no exported component beyond the HOME activity and the optional accessibility service (exported only behind `BIND_ACCESSIBILITY_SERVICE`).
 - `./ci.sh` green: `cargo fmt --check`, `clippy -D warnings`, `cargo test`, `cargo audit`, Gradle `lint`/unit tests, cross-compile, the manifest-invariant check and the size budget.
 - Web search offers a row for a non-empty query when enabled (the default) and opens the browser with a URL-encoded query; the release APK still requests no `INTERNET` permission.
@@ -301,4 +301,4 @@ Total: roughly 3-4 weeks solo part-time to usable; M0-M3 gives daily-drivable bu
 - Clean `cargo audit` (warnings reviewed), `cargo deny`, scanner report with no high findings, and a clean nightly fuzz smoke.
 - Reproducible build: two clean builds produce byte-identical unsigned APKs.
 
-Current state: the size, manifest, `./ci.sh` (including `cargo audit`, `cargo deny` and bindings reproducibility), no-JNA, generated-bindings, search-budget benchmark, reproducible-build, fuzz, API 33 instrumentation and web-search items hold; the latest-API leg, CI benchmark tracking and the scanner are M6.
+Current state: the size, manifest, `./ci.sh` (including `cargo audit`, `cargo deny` and bindings reproducibility), no-JNA, generated-bindings, APK-audit, search-budget benchmark, reproducible-build, fuzz, API 33 instrumentation and web-search items hold; the latest-API leg, CI benchmark tracking, a third-party scanner report and the remaining instrumentation cases are M6.

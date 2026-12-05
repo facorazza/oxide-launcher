@@ -12,6 +12,8 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
+import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.action.ViewActions.typeText
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
@@ -97,7 +99,12 @@ class MainActivityTest {
             .respondWith(ActivityResult(Activity.RESULT_OK, null))
 
         ActivityScenario.launch(MainActivity::class.java).use {
-            onView(withId(R.id.search)).perform(typeText(query))
+            // replaceText, not typeText: an IME may autocorrect a short typed
+            // query after the row check, and the fired intent must carry it
+            // verbatim. Hide the IME too, so the click is not racing the
+            // keyboard window appearing over the result row.
+            onView(withId(R.id.search))
+                .perform(replaceText(query), closeSoftKeyboard())
             val row = ApplicationProvider.getApplicationContext<Context>()
                 .getString(R.string.search_web, query)
             onView(withText(row)).perform(click())

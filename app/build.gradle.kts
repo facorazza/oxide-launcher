@@ -75,6 +75,14 @@ kotlin {
     }
 }
 
+// The launcher ships no baseline profile and no startup initialiser, so drop
+// the two components that only exist to support them. That keeps the manifest
+// inventory to the components the app declares itself (scripts/apk-audit.py).
+configurations.configureEach {
+    exclude(group = "androidx.profileinstaller")
+    exclude(group = "androidx.startup")
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.recyclerview)
