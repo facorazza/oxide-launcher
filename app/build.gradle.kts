@@ -11,8 +11,14 @@ val coreDir = rootProject.layout.projectDirectory.dir("core")
 val bindingsDir = layout.buildDirectory.dir("generated/uniffi")
 val jniLibsDir = layout.buildDirectory.dir("generated/jniLibs")
 
-// ABIs shipped. arm64 by default; add armeabi-v7a / x86_64 for wider reach.
-val abis = listOf("arm64-v8a")
+// ABIs shipped to devices. Release is arm64-only (plan.md section 12); debug
+// also carries x86_64 so the app runs on the emulator and instrumentation can
+// exercise the JNI boundary there.
+val deviceAbis = listOf("arm64-v8a")
+val debugAbis = deviceAbis + "x86_64"
+// The Rust build produces every ABI we might package; the filters below decide
+// what a given APK actually contains.
+val rustAbis = debugAbis
 
 // Changes that must invalidate the Rust build/bindings, not just core/src.
 val cargoInputs = files(
@@ -32,13 +38,14 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
-
-        ndk {
-            abiFilters += abis
-        }
     }
 
     buildTypes {
+        debug {
+            ndk {
+                abiFilters += debugAbis
+            }
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -46,6 +53,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+            ndk {
+                abiFilters += deviceAbis
+            }
         }
     }
 
@@ -81,7 +91,7 @@ val buildRust by tasks.registering(Exec::class) {
     description = "Cross-compile the Rust core for the shipped ABIs."
     workingDir = coreDir.asFile
     val out = jniLibsDir.get().asFile.absolutePath
-    val targets = abis.flatMap { listOf("-t", it) }
+    val targets = rustAbis.flatMap { listOf("-t", it) }
     commandLine(listOf("cargo", "ndk", "-o", out) + targets + listOf("build", "--release", "--locked"))
     inputs.files(cargoInputs)
     inputs.dir(coreDir.dir("src"))

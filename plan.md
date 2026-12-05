@@ -191,7 +191,7 @@ Points:
 Local build — one entry point so humans and agents run the same commands:
 
 - One script, `./ci.sh`, runs exactly what CI runs (fmt check, clippy, tests, Android lint + JVM tests). No extra task runner. Document the individual commands in `AGENTS.md` (section 9).
-- Rust -> Android: `cargo-ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o app/src/main/jniLibs build --release`.
+- Rust -> Android: `cargo-ndk -t arm64-v8a -t x86_64 -o app/src/main/jniLibs build --release`. Release packages arm64 only; debug also packages x86_64 so the emulator can run the same JNI path.
 - Kotlin bindings (JNI backend): `cargo run -p bindgen -- bindings src:launcher_core <out-dir>`. The `bindgen` binary depends on `uniffi-bindgen-kotlin-jni` and calls `uniffi_bindgen_kotlin_jni::main`. Bindings are generated, never committed.
 - No JNA: the shell must not pull `net.java.dev.jna:jna`. This is a property of the JNI backend and is enforced in CI.
 - Gradle wires both before `preBuild` via plain Exec tasks (fewer moving parts than `org.mozilla.rust-android-gradle`).
