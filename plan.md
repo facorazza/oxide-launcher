@@ -191,6 +191,7 @@ Points:
 - Set-as-default prompt via `RoleManager.ROLE_HOME`, on a fresh start only. It must be a **result-bearing** launch (`startActivityForResult`): the permission controller resolves the requester with `Activity.getCallingPackage()`, which is null for a plain `startActivity`, and then silently ignores the request.
 - Label: `Oxide Launcher` (`app_name`); the package id stays `dev.oxide.launcher`.
 - Web search: show a "Search the web for <query>" row pinned to the bottom whenever the query is non-empty (no weak-match heuristic), but only when a handler exists. Fire `ACTION_WEB_SEARCH` first; if nothing handles it, fall back to `ACTION_VIEW` on a configurable search URL (default a privacy-respecting engine). The app performs no DNS or HTTP. Declare the `https` `ACTION_VIEW` and `ACTION_WEB_SEARCH` intents in `<queries>` so `queryIntentActivities` can answer without `QUERY_ALL_PACKAGES`; catch `ActivityNotFoundException`/`SecurityException` and tell the user.
+- Settings: a small `exported="false"` activity with a web-search toggle and the search-engine URL template. The template must be an absolute `https` URL with exactly one `{query}` placeholder; the shell substitutes `Uri.encode(query)` literally, so no format specifiers or alternate schemes reach the browser. Values live in app-private `SharedPreferences` (`allowBackup="false"`, so they never leave the device); an invalid edit is rejected and the last valid template stays active.
 
 ## 7. Build pipeline and CI
 
@@ -235,7 +236,7 @@ Layers, cheapest first:
 - Android instrumentation (`androidTest`, planned): HOME role registration, app enumeration, launch intent, install/uninstall callback -> index update, set-as-default flow, the web-search row for a non-empty query, and the fired intent carries an encoded query with the `ACTION_WEB_SEARCH` -> `ACTION_VIEW` fallback. Separate emulator-matrix workflow (API 33 and latest).
 - APK invariants: the manifest/permission assertions from section 7, plus a smoke test that the app starts with no network permission granted (planned).
 
-Current coverage: the host `cargo test` suite (ranking, decay/prune, persistence and corrupt-file recovery, proptest on queries) plus JVM unit tests for `AppKey` and `LabelSanitizer`. A manual emulator pass on API 36.1 (x86_64) covers enumeration, search, launch, frecency re-ranking, history across force-stop, the web-search intent, and granting `ROLE_HOME`. `androidTest` is not wired up yet.
+Current coverage: the host `cargo test` suite (ranking, decay/prune, persistence and corrupt-file recovery, proptest on queries) plus JVM unit tests for `AppKey`, `LabelSanitizer` and `SearchUrl`. A manual emulator pass on API 36.1 (x86_64) covers enumeration, search, launch, frecency re-ranking, history across force-stop, the web-search intent, granting `ROLE_HOME`, and the settings screen (web-search toggle, URL validation error and reset to default). `androidTest` is not wired up yet.
 
 ## 9. LLM-assisted development
 
@@ -278,7 +279,7 @@ Total: roughly 3-4 weeks solo part-time to usable; M0-M3 gives daily-drivable bu
 - APK < 1.5 MB arm64-only, with a per-component budget (core `.so`, AndroidX, resources) tracked in CI. No JNA artifact (the JNA backend would add roughly 1.5 MB of code). Current release: 944 KB, `lib/arm64-v8a/liblauncher_core.so` 575 KB.
 - Manifest: zero dangerous permissions by default, and no exported component beyond the HOME activity and the optional accessibility service (exported only behind `BIND_ACCESSIBILITY_SERVICE`).
 - `./ci.sh` green: `cargo fmt --check`, `clippy -D warnings`, `cargo test`, Gradle `lint`/unit tests, cross-compile and the manifest-invariant check. Bindings-drift and the size budget join once M6 lands.
-- Web search always offers a row for a non-empty query and opens the browser with a URL-encoded query; the release APK still requests no `INTERNET` permission.
+- Web search offers a row for a non-empty query when enabled (the default) and opens the browser with a URL-encoded query; the release APK still requests no `INTERNET` permission.
 - Instrumentation tests pass on the API 33 + latest emulator matrix.
 - Clean `cargo audit`, `cargo deny`, scanner report with no high findings.
 - Reproducible build verified by a second builder.

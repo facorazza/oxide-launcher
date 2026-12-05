@@ -40,5 +40,12 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <!-- Settings changes only launcher preferences; never reachable from outside. -->
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="false"
+            android:label="@string/settings"
+            android:theme="@style/Theme.Launcher.Settings" />
     </application>
 </manifest>

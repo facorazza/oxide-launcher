@@ -12,7 +12,7 @@ import android.net.Uri
  * never opens a socket or holds `INTERNET` (plan.md section 6).
  *
  * `ACTION_WEB_SEARCH` first (respects the user's search app); if nothing
- * handles it, fall back to `ACTION_VIEW` on a configurable search URL.
+ * handles it, fall back to `ACTION_VIEW` on the configured search template.
  */
 object WebSearch {
 
@@ -31,12 +31,12 @@ object WebSearch {
     }
 
     /** Returns false when nothing handled the intent. */
-    fun open(activity: Activity, query: String): Boolean {
+    fun open(activity: Activity, query: String, template: String): Boolean {
         val systemSearch = Intent(Intent.ACTION_WEB_SEARCH)
             .putExtra(SearchManager.QUERY, query)
         if (start(activity, systemSearch)) return true
 
-        val url = activity.getString(R.string.search_url, Uri.encode(query))
+        val url = SearchUrl.apply(template, Uri.encode(query))
         return start(activity, Intent(Intent.ACTION_VIEW, Uri.parse(url)))
     }
 

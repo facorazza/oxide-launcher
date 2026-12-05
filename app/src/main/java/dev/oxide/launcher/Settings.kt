@@ -1,0 +1,51 @@
+package dev.oxide.launcher
+
+import android.content.Context
+
+/**
+ * Launcher preferences, stored in app-private `SharedPreferences`
+ * (plan.md section 6).
+ *
+ * Backups are off (`allowBackup="false"`), so settings never leave the device.
+ * Only validated values are written: an invalid search template is refused at
+ * the boundary and can never reach an outbound intent.
+ */
+class Settings(context: Context) {
+
+    private val prefs = context.applicationContext
+        .getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
+    /** Whether the "Search the web" row is offered at all. */
+    var webSearchEnabled: Boolean
+        get() = prefs.getBoolean(KEY_WEB_SEARCH, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_WEB_SEARCH, value).apply()
+        }
+
+    /** The configured template, or the default when unset or (defensively) invalid. */
+    val searchUrl: String
+        get() = prefs.getString(KEY_SEARCH_URL, null)
+            ?.takeIf(SearchUrl::isValid)
+            ?: SearchUrl.DEFAULT_TEMPLATE
+
+    /**
+     * Store [template] when it validates. Returns false and writes nothing
+     * otherwise, so the last good value stays active.
+     */
+    fun setSearchUrl(template: String): Boolean {
+        if (!SearchUrl.isValid(template)) return false
+        prefs.edit().putString(KEY_SEARCH_URL, template).apply()
+        return true
+    }
+
+    /** Drop the custom template and fall back to [SearchUrl.DEFAULT_TEMPLATE]. */
+    fun resetSearchUrl() {
+        prefs.edit().remove(KEY_SEARCH_URL).apply()
+    }
+
+    private companion object {
+        const val FILE = "settings"
+        const val KEY_WEB_SEARCH = "web_search_enabled"
+        const val KEY_SEARCH_URL = "search_url"
+    }
+}

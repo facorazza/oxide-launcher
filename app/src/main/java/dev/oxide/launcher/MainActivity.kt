@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.UserHandle
+import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
@@ -34,6 +35,7 @@ class MainActivity : Activity() {
     private lateinit var repository: AppRepository
     private lateinit var adapter: SearchAdapter
     private lateinit var icons: IconLoader
+    private lateinit var settings: Settings
     private lateinit var field: EditText
     private var entries: List<Entry> = emptyList()
     private var webSearchAvailable = false
@@ -68,9 +70,14 @@ class MainActivity : Activity() {
 
         repository = AppRepository(this)
         icons = IconLoader(repository, launcherIconSize())
+        settings = Settings(this)
         field = findViewById(R.id.search)
         adapter = SearchAdapter(icons, ::onRowClick)
         webSearchAvailable = WebSearch.available(this)
+
+        findViewById<View>(R.id.settings).setOnClickListener {
+            startActivity(Intent(this, SettingsActivity::class.java))
+        }
 
         findViewById<RecyclerView>(R.id.results).apply {
             layoutManager = LinearLayoutManager(this@MainActivity)
@@ -105,6 +112,13 @@ class MainActivity : Activity() {
         super.onNewIntent(intent)
         resetQuery()
         field.requestFocus()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // The settings screen can toggle web search or change its URL.
+        webSearchAvailable = WebSearch.available(this)
+        refresh()
     }
 
     private fun registerBackHandler() {
@@ -153,7 +167,7 @@ class MainActivity : Activity() {
         for (hit in CoreHolder.core.search(query, LIMIT)) {
             entries.firstOrNull { it.id == hit.id }?.let { rows += SearchRow.App(it) }
         }
-        if (webSearchAvailable && query.isNotBlank()) {
+        if (webSearchAvailable && settings.webSearchEnabled && query.isNotBlank()) {
             rows += SearchRow.WebSearch(query.trim())
         }
         adapter.submitList(rows)
@@ -168,7 +182,7 @@ class MainActivity : Activity() {
                 }
             }
             is SearchRow.WebSearch -> {
-                if (!WebSearch.open(this, row.query)) {
+                if (!WebSearch.open(this, row.query, settings.searchUrl)) {
                     Toast.makeText(this, R.string.search_unavailable, Toast.LENGTH_SHORT).show()
                 }
             }
