@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Defense in depth: the app holds no INTERNET permission and permits no
+     cleartext even if one is ever added. See plan.md section 4. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>

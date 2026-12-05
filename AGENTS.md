@@ -6,37 +6,42 @@ truth; this file is the short operational version.
 ## Layout
 
 ```
-core/        Rust crate `launcher_core` — the whole core is host-testable
+core/        Rust crate `launcher_core` — the core, host-testable
   entry.rs     data the shell hands over
   index.rs     the set of launchables
   history.rs   launch counts + frecency decay
   search.rs    fuzzy + frecency ranking
   store.rs     atomic, versioned persistence
-  engine.rs    Core, the stateful facade
-bindgen/     (planned) Rust binary that generates the Kotlin bindings
-app/         (planned) Android shell in Kotlin
+  engine.rs    Core, the stateful facade (exported over UniFFI)
+  build.rs     generates the JNI scaffolding included by lib.rs
+bindgen/     Rust binary that generates the Kotlin bindings (JNI backend)
+app/         Android shell in Kotlin (HOME activity, LauncherApps, web search)
 ```
 
 ## Commands
 
-Everything goes through `just` (see `justfile`); CI runs the same targets.
+Rust goes through `just` (see `justfile`); CI runs the same targets.
 
 - `just test` — host test suite
 - `just lint` — clippy with `-D warnings`
 - `just fmt` / `just fmt-check`
-- `just ci` — exactly what CI runs; run it before you finish a change
+- `just ci` — what the Rust CI job runs; run it before you finish a change
+- `just bindings` — regenerate `core/generated/` (never commit it)
 
-Without `just`, the underlying commands are `cargo test --workspace --locked`,
-`cargo clippy --workspace --all-targets --locked -- -D warnings`, and
-`cargo fmt --all -- --check`.
+The Android app needs a JDK + Android SDK/NDK + `cargo-ndk`; it is built with
+Gradle (`gradle :app:assembleDebug`). The Gradle build invokes `cargo ndk` and
+`bindgen` itself, so run it from the repo root.
 
 ## Rules
 
 - Keep the core free of Android dependencies. If something needs a `Context`,
   it belongs in the shell, not in `core/`.
-- Never commit generated bindings. Regenerate with `just bindings`.
+- Never commit generated bindings (`core/generated/`) or build output.
 - Every behaviour change lands with a test in the same change.
 - Tests must be deterministic: the core takes a `Clock`, and core logic never
   calls `SystemTime::now()` directly. Inject `FixedClock` in tests.
 - Do not add a dependency without updating `plan.md` section 4.
-- `core` is `#![forbid(unsafe_code)]`; keep it that way.
+- `core` is `#![deny(unsafe_code)]`; the only `unsafe` is UniFFI's generated
+  scaffolding, and the `allow` for it is scoped to that one module.
+- Launch apps only through `LauncherApps`; never build an `Intent` from a
+  stored string (plan.md section 4).

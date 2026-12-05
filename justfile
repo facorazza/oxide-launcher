@@ -28,5 +28,9 @@ lint:
 bindings:
     cargo run -p bindgen -- bindings src:launcher_core core/generated
 
-# Everything CI runs. Run this before finishing any change.
+# Assemble the debug APK. Needs JDK, Android SDK/NDK, and cargo-ndk.
+apk:
+    gradle :app:assembleDebug
+
+# Everything the Rust CI job runs.
 ci: fmt-check lint test
