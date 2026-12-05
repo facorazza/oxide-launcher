@@ -12,3 +12,10 @@ cargo audit
 # Licences, duplicate versions, wildcard requirements and unknown sources.
 cargo deny check
 ./gradlew :app:lintDebug :app:testDebugUnitTest
+
+# The Gradle build generates the Kotlin bindings; a fresh generation must match
+# it byte-for-byte (plan.md section 7).
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+cargo run -q -p bindgen -- bindings src:launcher_core "$tmp/bindings"
+diff -r "$tmp/bindings" app/build/generated/uniffi

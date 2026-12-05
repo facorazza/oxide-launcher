@@ -91,3 +91,8 @@ jobs:
             echo "core/generated is tracked; generated bindings must not be committed" >&2
             exit 1
           fi
+      - name: Regenerated bindings match the Gradle output
+        run: |
+          tmp=$(mktemp -d)
+          cargo run -q -p bindgen -- bindings src:launcher_core "$tmp/bindings"
+          diff -r "$tmp/bindings" app/build/generated/uniffi

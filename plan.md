@@ -226,12 +226,11 @@ Implemented today (`.github/workflows/ci.yml`):
 - Manifest invariant: `aapt2 dump permissions` on the release APK fails the job if `INTERNET` appears. This is the plan's headline claim, so it is enforced, not documented.
 - Size budget: the release APK must stay at or under 1.5 MB (1,572,864 bytes) and `liblauncher_core.so` at or under 800 KB.
 - No-JNA assertion: the release runtime classpath is scanned for `net.java.dev.jna`.
-- Generated bindings are never committed: CI fails if `core/generated` is tracked.
+- Generated bindings are never committed: CI fails if `core/generated` is tracked, and regenerating them must match the Gradle output byte-for-byte.
 - `./ci.sh` runs the same Rust and Android checks locally (including `cargo audit`), and is the command agents run before finishing.
 
 Planned (M6):
 
-- Bindings reproducibility (regenerate and compare output byte-for-byte).
 - Reproducible-build comparison; `apkanalyzer`/MobSF scan.
 - Nightly `cargo fuzz` smoke and CI benchmark trend; signed artifacts (APK + SHA256 + PGP) on tags.
 
@@ -274,7 +273,7 @@ Expect this repo to be built largely with LLM agents. Shape it for that:
 4. **M3, 3 d — done**: Frecency history + persistence, install/uninstall callbacks, icons.
 5. **M4, 2-3 d — done**: work profile/private space, badged icons, predictive back, TalkBack labels/large fonts and the settings screen.
 6. **M5, 2-3 d — done**: web search (outbound intent), the calculator, opt-in contacts and double-tap lock are in. Each stays behind a setting, each with its own permission rationale; double-tap lock additionally requires the user to enable the optional accessibility service.
-7. **M6, 3 d — partial**: hardening started: `cargo audit`, `cargo deny`, no-JNA and generated-bindings checks, the APK/`.so` size budget, the README threat model and a criterion benchmark for the 5 ms search budget are in; bindings reproducibility, reproducible build, scanner reports, fuzz, CI benchmark tracking and `androidTest` remain.
+7. **M6, 3 d — partial**: hardening started: `cargo audit`, `cargo deny`, no-JNA, generated-bindings and bindings-reproducibility checks, the APK/`.so` size budget, the README threat model and a criterion benchmark for the 5 ms search budget are in; reproducible build, scanner reports, fuzz, CI benchmark tracking and `androidTest` remain.
 8. **M7 — open**: F-Droid metadata, signed release, changelog.
 
 Total: roughly 3-4 weeks solo part-time to usable; M0-M3 gives daily-drivable build.
@@ -299,4 +298,4 @@ Total: roughly 3-4 weeks solo part-time to usable; M0-M3 gives daily-drivable bu
 - Clean `cargo audit`, `cargo deny`, scanner report with no high findings.
 - Reproducible build verified by a second builder.
 
-Current state: the size, manifest, `./ci.sh` (including `cargo audit` and `cargo deny`), no-JNA, generated-bindings, search-budget benchmark and web-search items hold; instrumentation, bindings reproducibility, the reproducible-build comparison, fuzz and the scanner are M6.
+Current state: the size, manifest, `./ci.sh` (including `cargo audit`, `cargo deny` and bindings reproducibility), no-JNA, generated-bindings, search-budget benchmark and web-search items hold; instrumentation, the reproducible-build comparison, fuzz and the scanner are M6.
