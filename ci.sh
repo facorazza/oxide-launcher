@@ -11,7 +11,7 @@ cargo test --workspace --locked
 cargo audit
 # Licences, duplicate versions, wildcard requirements and unknown sources.
 cargo deny check
-./gradlew :app:lintDebug :app:testDebugUnitTest
+./gradlew :app:lintDebug :app:testDebugUnitTest :app:assembleDebugAndroidTest
 
 # The Gradle build generates the Kotlin bindings; a fresh generation must match
 # it byte-for-byte (plan.md section 7).

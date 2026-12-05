@@ -1,0 +1,86 @@
+package dev.oxide.launcher
+
+import android.content.Context
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.espresso.Espresso.onData
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.action.ViewActions.pressImeActionButton
+import androidx.test.espresso.action.ViewActions.replaceText
+import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.Visibility
+import androidx.test.espresso.matcher.ViewMatchers.withEffectiveVisibility
+import androidx.test.espresso.matcher.ViewMatchers.withId
+import androidx.test.espresso.matcher.ViewMatchers.withText
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.hamcrest.Matchers.anything
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * The settings screen on a device: sections, the engine picker and autosave.
+ *
+ * Each test starts from empty preferences, so it can assert exact stored
+ * values rather than whatever a previous run left behind.
+ */
+@RunWith(AndroidJUnit4::class)
+class SettingsActivityTest {
+
+    private val context: Context
+        get() = ApplicationProvider.getApplicationContext()
+
+    @Before
+    fun clearPreferences() {
+        TestDevice.wake()
+        context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+            .edit()
+            .clear()
+            .commit()
+    }
+
+    @Test
+    fun sections_are_visible() {
+        ActivityScenario.launch(SettingsActivity::class.java).use {
+            onView(withText(R.string.settings_section_search)).check(matches(isDisplayed()))
+            onView(withText(R.string.settings_section_results)).check(matches(isDisplayed()))
+            onView(withText(R.string.settings_section_gestures)).check(matches(isDisplayed()))
+        }
+    }
+
+    @Test
+    fun choosing_an_engine_stores_it_and_hides_the_custom_field() {
+        ActivityScenario.launch(SettingsActivity::class.java).use {
+            onView(withId(R.id.search_engine)).perform(click())
+            // 0 is DuckDuckGo, 1 Google, 2 Bing.
+            onData(anything()).atPosition(2).perform(click())
+
+            assertEquals(
+                "https://www.bing.com/search?q={query}",
+                Settings(context).searchUrl,
+            )
+            onView(withId(R.id.search_url_group))
+                .check(matches(withEffectiveVisibility(Visibility.GONE)))
+        }
+    }
+
+    @Test
+    fun custom_url_is_rejected_then_autosaved() {
+        ActivityScenario.launch(SettingsActivity::class.java).use {
+            onView(withId(R.id.search_engine)).perform(click())
+            onData(anything()).atPosition(SearchUrl.engines.size).perform(click())
+
+            onView(withId(R.id.search_url))
+                .perform(replaceText("http://example.com/?q={query}"), pressImeActionButton())
+            onView(withId(R.id.search_url_error)).check(matches(isDisplayed()))
+            assertEquals(SearchUrl.DEFAULT_TEMPLATE, Settings(context).searchUrl)
+
+            onView(withId(R.id.search_url))
+                .perform(replaceText("https://example.com/?q={query}"), pressImeActionButton())
+            assertEquals("https://example.com/?q={query}", Settings(context).searchUrl)
+        }
+    }
+}

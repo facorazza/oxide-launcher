@@ -25,7 +25,8 @@ app/         Android shell in Kotlin (HOME activity, LauncherApps, web search)
 `./ci.sh` is the one entry point; it runs exactly what CI runs.
 
 - `./ci.sh` — fmt check, clippy `-D warnings`, `cargo test`, `cargo audit`,
-  Android lint + JVM unit tests. Run it before you finish a change.
+  `cargo deny`, Android lint + JVM unit tests + instrumentation compile. Run it
+  before you finish a change.
 - `cargo test --workspace --locked` — host test suite only
 - `cargo clippy --workspace --all-targets --locked -- -D warnings` — lint only
 - `cargo audit` — RustSec advisories against `Cargo.lock`
@@ -38,6 +39,8 @@ app/         Android shell in Kotlin (HOME activity, LauncherApps, web search)
   regenerate the Kotlin bindings (never commit the output)
 - `./gradlew :app:assembleDebug` — debug APK
 - `./gradlew :app:lintDebug :app:testDebugUnitTest` — Android checks only
+- `./gradlew :app:connectedDebugAndroidTest` — instrumentation on a running
+  emulator/device (grants `ROLE_HOME` itself)
 
 The Android app needs a JDK + Android SDK/NDK + `cargo-ndk`; it is built with
 the checked-in wrapper. The Gradle build invokes `cargo ndk` and `bindgen`
