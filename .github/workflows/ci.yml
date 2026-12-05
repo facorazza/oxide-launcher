@@ -15,6 +15,8 @@ env:
   BUILD_TOOLS_VERSION: "35.0.0"
   CARGO_AUDIT_VERSION: "0.22.2"
   CARGO_DENY_VERSION: "0.22.2"
+  MOBSFSCAN_VERSION: "1.2.0"
+  SEMGREP_VERSION: "1.172.0"
 
 jobs:
   rust:
@@ -100,6 +102,18 @@ jobs:
           tmp=$(mktemp -d)
           cargo run -q -p bindgen -- bindings src:launcher_core "$tmp/bindings"
           diff -r "$tmp/bindings" app/build/generated/uniffi
+      # plan.md section 7: an independent scanner pass next to the deterministic
+      # APK audit. mobsfscan calls semgrep, so both live in one venv on PATH.
+      - name: Independent static scan
+        run: |
+          python3 -m venv "$RUNNER_TEMP/scan"
+          "$RUNNER_TEMP/scan/bin/pip" install --quiet \
+            "mobsfscan==$MOBSFSCAN_VERSION" "semgrep==$SEMGREP_VERSION"
+          PATH="$RUNNER_TEMP/scan/bin:$PATH" python3 scripts/security-scan.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: mobsfscan-report
+          path: app/build/reports/mobsfscan.json
 
   android-test:
     name: android instrumentation (API ${{ matrix.api-level }})

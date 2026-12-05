@@ -25,11 +25,13 @@ app/         Android shell in Kotlin (HOME activity, LauncherApps, web search)
 `./ci.sh` is the one entry point; it runs exactly what CI runs.
 
 - `./ci.sh` — fmt check, clippy `-D warnings`, `cargo test`, `cargo audit`,
-  `cargo deny`, Android lint + JVM unit tests + instrumentation compile +
-  release APK, and the APK permission/component audit. Run it before you finish
-  a change.
+  `cargo deny`, the search budget, Android lint + JVM unit tests +
+  instrumentation compile + release APK, the APK permission/component audit and
+  the mobsfscan pass when installed. Run it before you finish a change.
 - `python3 scripts/apk-audit.py app/build/outputs/apk/release/app-release-unsigned.apk`
   — check the release APK's permissions, components, flags and size
+- `python3 scripts/security-scan.py` — independent mobsfscan pass over the
+  sources and merged release manifest; needs `pip install mobsfscan semgrep`
 - `cargo test --workspace --locked` — host test suite only
 - `cargo clippy --workspace --all-targets --locked -- -D warnings` — lint only
 - `cargo audit` — RustSec advisories against `Cargo.lock`

@@ -230,12 +230,12 @@ Implemented today (`.github/workflows/ci.yml`):
 - Generated bindings are never committed: CI fails if `core/generated` is tracked, and regenerating them must match the Gradle output byte-for-byte.
 - Reproducible build: after a clean rebuild, the unsigned release APK must be byte-identical to the first build.
 - Instrumentation: a separate CI job boots an API 33 and an API 36 `google_apis` x86_64 emulator and runs `:app:connectedDebugAndroidTest` on each; the tests grant `ROLE_HOME` through the shell and wake the device themselves.
-- `./ci.sh` runs the same Rust and Android checks locally (including `cargo audit`, `cargo deny` and the bindings diff), and is the command agents run before finishing.
+- Independent static scan: `scripts/security-scan.py` runs `mobsfscan` (with `semgrep`) over the Kotlin/Rust sources and the merged release manifest, fails on ERROR/WARNING findings, prints every finding and uploads the JSON report. It runs after the release build in the Android job; `ci.sh` runs it when `mobsfscan` is on PATH.
+- `./ci.sh` runs the same Rust and Android checks locally (including `cargo audit`, `cargo deny`, the APK audit, the search budget and the bindings diff), and is the command agents run before finishing.
 
 Planned (M6):
 
-- A MobSF (or equivalent) report alongside the deterministic APK audit.
-- CI benchmark tracking; signed artifacts (APK + SHA256 + PGP) on tags.
+- Historical benchmark tracking; signed artifacts (APK + SHA256 + PGP) on tags.
 
 CI is the source of truth: a change is not done until `./ci.sh` passes locally and the PR pipeline is green.
 
@@ -276,7 +276,7 @@ Expect this repo to be built largely with LLM agents. Shape it for that:
 4. **M3, 3 d — done**: Frecency history + persistence, install/uninstall callbacks, icons.
 5. **M4, 2-3 d — done**: work profile/private space, badged icons, predictive back, TalkBack labels/large fonts and the settings screen.
 6. **M5, 2-3 d — done**: web search (outbound intent), the calculator, opt-in contacts and double-tap lock are in. Each stays behind a setting, each with its own permission rationale; double-tap lock additionally requires the user to enable the optional accessibility service.
-7. **M6, 3 d — partial**: hardening started: `cargo audit`, `cargo deny`, no-JNA, generated-bindings and bindings-reproducibility checks, the APK/`.so` size budget, a deterministic APK audit, a reproducible release build, the README threat model, a criterion benchmark whose 5 ms budget CI enforces, a nightly fuzz smoke and an API 33 + API 36 instrumentation matrix (including the fired web-search intent) are in; a third-party scanner report, historical benchmark tracking and a few instrumentation cases remain.
+7. **M6, 3 d — partial**: hardening started: `cargo audit`, `cargo deny`, no-JNA, generated-bindings and bindings-reproducibility checks, the APK/`.so` size budget, a deterministic APK audit, an independent mobsfscan pass, a reproducible release build, the README threat model, a criterion benchmark whose 5 ms budget CI enforces, a nightly fuzz smoke and an API 33 + API 36 instrumentation matrix (including the fired web-search intent) are in; historical benchmark tracking, signed artifacts and a few instrumentation cases remain.
 8. **M7 — open**: F-Droid metadata, signed release, changelog.
 
 Total: roughly 3-4 weeks solo part-time to usable; M0-M3 gives daily-drivable build.
@@ -298,7 +298,7 @@ Total: roughly 3-4 weeks solo part-time to usable; M0-M3 gives daily-drivable bu
 - Web search offers a row for a non-empty query when enabled (the default) and opens the browser with a URL-encoded query; the release APK still requests no `INTERNET` permission.
 - The calculator evaluates arithmetic locally: complete expressions yield a result row, incomplete ones do not, and no permission or network is involved.
 - Instrumentation tests pass on the CI emulators (API 33 and API 36).
-- Clean `cargo audit` (warnings reviewed), `cargo deny`, scanner report with no high findings, and a clean nightly fuzz smoke.
+- Clean `cargo audit` (warnings reviewed), `cargo deny`, a mobsfscan report with no ERROR/WARNING findings, and a clean nightly fuzz smoke.
 - Reproducible build: two clean builds produce byte-identical unsigned APKs.
 
-Current state: the size, manifest, `./ci.sh` (including `cargo audit`, `cargo deny` and bindings reproducibility), no-JNA, generated-bindings, APK-audit, search-budget enforcement, reproducible-build, fuzz, API 33 + 36 instrumentation and web-search items hold; a third-party scanner report, historical benchmark tracking and the remaining instrumentation cases are M6.
+Current state: the size, manifest, `./ci.sh` (including `cargo audit`, `cargo deny` and bindings reproducibility), no-JNA, generated-bindings, APK-audit, search-budget enforcement, reproducible-build, fuzz, mobsfscan, API 33 + 36 instrumentation and web-search items hold; historical benchmark tracking, signed artifacts and the remaining instrumentation cases are M6.

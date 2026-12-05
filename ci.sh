@@ -18,6 +18,14 @@ python3 scripts/bench-budget.py
 # The release APK's permission and component inventory (plan.md section 7).
 python3 scripts/apk-audit.py app/build/outputs/apk/release/app-release-unsigned.apk
 
+# The independent scanner pass. It needs mobsfscan + semgrep on PATH
+# (`pip install mobsfscan semgrep`); CI installs them, a bare checkout skips.
+if command -v mobsfscan >/dev/null 2>&1; then
+    python3 scripts/security-scan.py
+else
+    echo "mobsfscan not installed; skipping the independent scan (CI runs it)"
+fi
+
 # The Gradle build generates the Kotlin bindings; a fresh generation must match
 # it byte-for-byte (plan.md section 7).
 tmp=$(mktemp -d)
