@@ -190,13 +190,13 @@ Points:
 
 Local build — one entry point so humans and agents run the same commands:
 
-- `justfile` (or `xtask` crate) with `just build`, `just test`, `just lint`, `just bindings`, `just apk`, `just ci`. Document them in `AGENTS.md` (section 9).
+- One script, `./ci.sh`, runs exactly what CI runs (fmt check, clippy, tests, Android lint + JVM tests). No extra task runner. Document the individual commands in `AGENTS.md` (section 9).
 - Rust -> Android: `cargo-ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o app/src/main/jniLibs build --release`.
 - Kotlin bindings (JNI backend): `cargo run -p bindgen -- bindings src:launcher_core <out-dir>`. The `bindgen` binary depends on `uniffi-bindgen-kotlin-jni` and calls `uniffi_bindgen_kotlin_jni::main`. Bindings are generated, never committed.
 - No JNA: the shell must not pull `net.java.dev.jna:jna`. This is a property of the JNI backend and is enforced in CI.
 - Gradle wires both before `preBuild` via plain Exec tasks (fewer moving parts than `org.mozilla.rust-android-gradle`).
 - ABI splits in Gradle; ship a universal APK for F-Droid parity.
-- Pin every tool that produces artifacts: `rust-toolchain.toml` (channel + components), Gradle wrapper, AGP, NDK, `cargo-ndk`, `cargo-fuzz`, `cargo-deny`. Bump deliberately, in their own commits, never implicitly.
+- Pin every tool that produces artifacts: Gradle wrapper, AGP, NDK, `cargo-ndk`, `cargo-fuzz`, `cargo-deny`. Bump deliberately, in their own commits, never implicitly. Follow the Rust `stable` channel (via `rust-toolchain.toml`) rather than a dated pin; the MSRV lives in `Cargo.toml`.
 
 CI (GitHub Actions), required on every PR. Pin actions by commit SHA; cache with `Swatinem/rust-cache` and `gradle/actions/setup-gradle`.
 
@@ -212,7 +212,7 @@ CI (GitHub Actions), required on every PR. Pin actions by commit SHA; cache with
 - Scheduled (nightly): `cargo fuzz` smoke for a fixed budget; `cargo bench` trend for 10k-entry search.
 - Artifacts on tags: signed APK + SHA256 + PGP signature + test/size reports.
 
-CI is the source of truth: a change is not done until `just ci` passes locally and the PR pipeline is green.
+CI is the source of truth: a change is not done until `./ci.sh` passes locally and the PR pipeline is green.
 
 ## 8. Testing
 
@@ -232,7 +232,7 @@ Layers, cheapest first:
 Expect this repo to be built largely with LLM agents. Shape it for that:
 
 - `AGENTS.md` at the root is the single source of commands (build/test/lint/bindings/`ci`), the layout, the "never commit generated code" rule, and the rule "add a dependency only after updating section 4."
-- One deterministic entry point: `just ci` runs exactly what CI runs. Agents run it before finishing; no bespoke commands.
+- One deterministic entry point: `./ci.sh` runs exactly what CI runs. Agents run it before finishing; no bespoke commands.
 - Host-testable core: every `core/` module is pure and covered by `cargo test`, so an agent can iterate without a device. Every behaviour change lands with a test in the same change.
 - Deterministic tests and fixtures (section 8): an agent can verify behaviour without flaky time or ordering.
 - Small, self-contained modules over shared mutable state: `index.rs`, `search.rs`, `history.rs`, `store.rs` (section 3) are natural, independently reviewable agent tasks.
@@ -243,7 +243,7 @@ Expect this repo to be built largely with LLM agents. Shape it for that:
 
 ## 10. Milestones
 
-1. **M0, 2-3 d**: Lock the manifest/permission list and exported-component inventory. Pin `uniffi`, `uniffi-bindgen-kotlin-jni`, NDK, AGP, and the Rust toolchain (`rust-toolchain.toml`). Spike the JNI bindgen end-to-end on a hello-world (one object, one record) before committing to it. Stand up the `justfile`, `AGENTS.md`, and the CI skeleton (section 7) so every later milestone lands green. Confirm `minSdk` 33 device coverage and confirm `#![forbid(unsafe_code)]` works with UniFFI macro output (else fall back to `deny` + documented allow-list).
+1. **M0, 2-3 d**: Lock the manifest/permission list and exported-component inventory. Pin `uniffi`, `uniffi-bindgen-kotlin-jni`, NDK, and AGP; track the Rust stable channel in `rust-toolchain.toml`. Spike the JNI bindgen end-to-end on a hello-world (one object, one record) before committing to it. Stand up `ci.sh`, `AGENTS.md`, and the CI skeleton (section 7) so every later milestone lands green. Confirm `minSdk` 33 device coverage and confirm `#![forbid(unsafe_code)]` works with UniFFI macro output (else fall back to `deny` + documented allow-list).
 2. **M1, 3-4 d**: Core crate: index, search, tests on host. No Android.
 3. **M2, 3-4 d**: Android skeleton, HOME role, enumerate apps via `LauncherApps`, launch app, UniFFI wired, ABI builds.
 4. **M3, 3 d**: Frecency history + persistence, install/uninstall callbacks, icons.
@@ -267,7 +267,7 @@ Total: roughly 3-4 weeks solo part-time to usable; M0-M3 gives daily-drivable bu
 - Cold start to usable search < 300 ms on mid-range device.
 - APK < 1.5 MB arm64-only, with a per-component budget (core `.so`, AndroidX, resources) tracked in CI. No JNA artifact (the JNA backend would add roughly 1.5 MB of code).
 - Manifest: zero dangerous permissions by default, and no exported component beyond the HOME activity and the optional accessibility service (exported only behind `BIND_ACCESSIBILITY_SERVICE`).
-- `just ci` green: `cargo fmt --check`, `clippy -D warnings`, `cargo test`, bindings-drift check, Gradle `lint`/unit tests, cross-compile, manifest-invariant check, size budget.
+- `./ci.sh` green: `cargo fmt --check`, `clippy -D warnings`, `cargo test`, bindings-drift check, Gradle `lint`/unit tests, cross-compile, manifest-invariant check, size budget.
 - Web search always offers a row for a non-empty query and opens the browser with a URL-encoded query; the release APK still requests no `INTERNET` permission.
 - Instrumentation tests pass on the API 33 + latest emulator matrix.
 - Clean `cargo audit`, `cargo deny`, scanner report with no high findings.

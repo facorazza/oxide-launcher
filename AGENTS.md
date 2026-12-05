@@ -20,22 +20,23 @@ app/         Android shell in Kotlin (HOME activity, LauncherApps, web search)
 
 ## Commands
 
-Rust goes through `just` (see `justfile`); CI runs the same targets.
+`./ci.sh` is the one entry point; it runs exactly what CI runs.
 
-- `just test` — host test suite
-- `just lint` — clippy with `-D warnings`
-- `just fmt` / `just fmt-check`
-- `just ci` — what CI runs: the Rust core plus Android lint + unit tests. Run it
-  before you finish a change.
-- `just bindings` — regenerate `core/generated/` (never commit it)
-- `just apk` — assemble the debug APK
-- `just android-check` — Android lint + JVM unit tests only
+- `./ci.sh` — fmt check, clippy `-D warnings`, `cargo test`, Android lint + JVM
+  unit tests. Run it before you finish a change.
+- `cargo test --workspace --locked` — host test suite only
+- `cargo clippy --workspace --all-targets --locked -- -D warnings` — lint only
+- `cargo fmt --all` / `cargo fmt --all -- --check` — format / verify
+- `cargo run -p bindgen -- bindings src:launcher_core core/generated` —
+  regenerate the Kotlin bindings (never commit the output)
+- `./gradlew :app:assembleDebug` — debug APK
+- `./gradlew :app:lintDebug :app:testDebugUnitTest` — Android checks only
 
 The Android app needs a JDK + Android SDK/NDK + `cargo-ndk`; it is built with
-the checked-in wrapper (`./gradlew :app:assembleDebug`). The Gradle build invokes
-`cargo ndk` and `bindgen` itself, so run it from the repo root. Versions are
-pinned in `rust-toolchain.toml`, `gradle/libs.versions.toml`, the wrapper
-properties, and the CI env; bump them in their own commits.
+the checked-in wrapper. The Gradle build invokes `cargo ndk` and `bindgen`
+itself, so run it from the repo root. Versions are pinned in
+`rust-toolchain.toml` (channel `stable`), `gradle/libs.versions.toml`, the
+wrapper properties, and the CI env; bump them in their own commits.
 
 ## Rules
 

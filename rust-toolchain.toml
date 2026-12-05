@@ -1,7 +1,7 @@
 [toolchain]
-# Pinned deliberately; bump in its own commit (plan.md section 7).
-channel = "1.100.0"
+# Track stable; bump the MSRV in Cargo.toml deliberately, never implicitly.
+channel = "stable"
 components = ["rustfmt", "clippy"]
-# The Android build needs this; listing it here keeps local `cargo ndk` and CI
-# installing the same target.
-targets = ["aarch64-linux-android"]
+# The Android build needs these; listing them here keeps local `cargo ndk` and
+# CI installing the same targets.
+targets = ["aarch64-linux-android", "x86_64-linux-android"]
