@@ -1,6 +1,6 @@
 /target
 
-# Generated Kotlin bindings (regenerate with `just bindings`).
+# Generated Kotlin bindings. Regenerate them; never commit them.
 /core/generated/
 
 # Android / Gradle
@@ -10,3 +10,4 @@ local.properties
 *.iml
 .idea/
 .cxx/
+.kotlin/
