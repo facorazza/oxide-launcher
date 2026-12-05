@@ -1,7 +1,8 @@
-# Minimal Search Launcher: Implementation Plan
+# Oxide Launcher: Implementation Plan
 
-Working name: `ferrous-launcher` (rename freely).
+Name: **Oxide Launcher**, package `dev.oxide.launcher`.
 Goal: minimal launcher. Type letters, launch app. No network. Small. Auditable.
+Status: M0-M3 are implemented and run on an API 36 emulator; M4-M7 are open (section 10).
 
 ## 0. Decisions
 
@@ -26,7 +27,7 @@ Recommended split:
 Honest tradeoffs:
 
 - Memory safety gain is small. Launcher risk surface is Android permissions and exported components, not buffer bugs. Rust core buys testability and clean boundary, not major security.
-- Size: Rust `.so` per ABI adds roughly 300 KB to 1 MB. Ship arm64-v8a only plus optional armeabi-v7a/x86_64 splits.
+- Size: Rust `.so` per ABI adds roughly 300 KB to 1 MB. Release ships arm64-v8a only; debug also builds x86_64 so the emulator exercises the same JNI path.
 - Build complexity up: NDK, cargo-ndk, 2 toolchains, reproducible build harder.
 
 ## 2. Non-goals
@@ -38,19 +39,23 @@ Honest tradeoffs:
 
 ```
 app/ (Kotlin)
-  MainActivity            HOME activity, search box + result list
-  AppRepository           LauncherApps -> list of AppEntry -> core
-  IconLoader              LRU bitmap cache, adaptive icons
-  ContactsProvider        optional, runtime permission
-  SettingsActivity
-  LockService             optional AccessibilityService (double-tap lock)
-  WebSearch               builds the outbound search intent; no network access
+  MainActivity            HOME activity, search box + result list, role prompt
+  AppRepository           LauncherApps -> list of Entry -> core; owns the id -> component map
+  AppKey                  user serial + package + class -> stable id
+  LabelSanitizer          strips control/format chars, truncates by code point
+  IconLoader              off-main decode, LruCache
+  SearchAdapter           ListAdapter diffed by Entry.id
+  WebSearch               outbound search intent; no network access
+  CoreHolder              process-wide Core handle; off-main flush
+  (planned) SettingsActivity, ContactsProvider, LockService
 core/ (Rust, crate `launcher_core`, cdylib + rlib — top-level UniFFI crate)
+  entry.rs                Entry/Kind: data the shell hands over
   index.rs                Vec<Entry>, add/remove/update
   search.rs               nucleo-matcher fuzzy + frecency score
-  history.rs              launch counts, decay, persistence
+  history.rs              launch counts, decay, pruning, persistence
   store.rs                postcard file, atomic write
-  lib.rs                  #[uniffi::export] surface + include! of JNI scaffolding
+  engine.rs               Core, the stateful facade; the exported surface
+  lib.rs                  re-exports + include! of the JNI scaffolding
   build.rs                uniffi_bindgen_kotlin_jni::generate_scaffolding() (JNI, no JNA)
 bindgen/ (Rust, bin crate)  uniffi-bindgen-kotlin-jni `bindings` binary
 ```
@@ -73,10 +78,10 @@ Manifest:
 Build and supply chain:
 
 - R8 full mode, resource shrinking.
-- `cargo-deny` + `cargo-audit` in CI. Pin versions, commit `Cargo.lock`, `--locked`.
-- Dependencies in core: `uniffi` (`default-features = false`), `uniffi-bindgen-kotlin-jni-runtime`, `nucleo-matcher`, `postcard`, `serde`, `thiserror`. Build-time only: `uniffi-bindgen-kotlin-jni`. Nothing else without review. No JNA.
-- Gradle: dependency verification (`gradle/verification-metadata.xml`), Kotlin deps minimal (AndroidX core, appcompat optional). `junit` is test-only.
-- Reproducible builds: fixed NDK version, `--remap-path-prefix`, `SOURCE_DATE_EPOCH`. Target F-Droid reproducible-build verification.
+- `cargo-deny` + `cargo-audit` in CI: planned for M6 (section 10); versions pinned then. `Cargo.lock` is committed and every build passes `--locked`.
+- Dependencies in core: `uniffi` (`default-features = false`), `uniffi-bindgen-kotlin-jni-runtime`, `nucleo-matcher`, `postcard`, `serde`, `thiserror`. Build-time only: `uniffi-bindgen-kotlin-jni`. Test-only: `proptest`, `tempfile`. Nothing else without review. No JNA.
+- Gradle: AndroidX `core-ktx` + `recyclerview` and `kotlinx-coroutines-android`; `junit` is test-only. Dependency verification (`gradle/verification-metadata.xml`) is planned for M6.
+- Reproducible builds: fixed NDK version, `--remap-path-prefix`, `SOURCE_DATE_EPOCH`. Target F-Droid reproducible-build verification. Not yet implemented (M6).
 - Sign release with offline key. Publish APK + PGP signature + SHA256.
 - `unsafe` in Rust core: `#![deny(unsafe_code)]`. The generated JNI scaffolding contains `unsafe` (and is edition-2021-style), so `forbid` is impossible; it is included in a module with `#[allow(unsafe_code)]` + `#[allow(unsafe_op_in_unsafe_fn)]`. Everything hand-written stays denied.
 
@@ -128,7 +133,7 @@ Surface sketch:
 
 ```rust
 #[derive(uniffi::Record, Clone)]
-pub struct Entry { pub id: String, pub label: String, pub package: String, pub user: u32 }
+pub struct Entry { pub id: String, pub label: String, pub package: String, pub user: u32, pub kind: Kind }
 
 #[derive(uniffi::Record)]
 pub struct Hit { pub id: String, pub score: u32 }
@@ -149,11 +154,11 @@ impl Core {
 
 Objects are freed by the JVM GC (no `Disposable`); no manual `close()` is needed. `flush()` stays explicit for persistence.
 
-Ranking: `score = fuzzy(query, label) * (1 + ln(1 + decayed_launches))`. Empty query -> top-N by frecency. Decay: halve counts every 30 days, lazily at load.
+Ranking: `score = fuzzy(query, label) * (1 + ln(1 + decayed_launches))`. Empty query -> top-N by frecency. Decay: halve counts every 30 days, lazily at read time. The query is literal text (`Pattern::new(..., AtomKind::Fuzzy)`), not nucleo's CLI syntax: `!`, `^`, `$`, `'` and `\` match as typed.
 
-Persistence: write temp file, `fsync`, rename. File in app-private `filesDir`. Cap size.
+Persistence: write temp file, `fsync`, rename, then best-effort `fsync` of the parent directory. File in app-private `filesDir`, refused above 8 MiB. History is a `BTreeMap`, so identical state serialises to identical bytes; `flush()` prunes first (records whose decayed count is zero are dropped, then a 10 000-record cap keeps the most frecency).
 
-Tests (host, `cargo test`): ranking order, unicode labels, empty query, 10k entries search < 5 ms, corrupt file recovery, proptest on query strings. Section 8 covers the full strategy and determinism rules (injected clock, golden fixtures).
+Tests (host, `cargo test`): ranking order, unicode/RTL/emoji labels, empty query, tie-breaks, literal pattern characters, decay/prune, corrupt-file recovery, proptest on query strings. Section 8 covers the full strategy and determinism rules (injected clock, golden fixtures).
 
 ## 6. Android shell details
 
@@ -177,40 +182,43 @@ HOME activity:
 
 Points:
 
-- `LauncherApps.registerCallback` for install/uninstall/update; debounce, push delta to core.
-- `LauncherApps.getProfiles()` for work profile and private space; badge icons via `getBadgedIcon`.
+- `LauncherApps.registerCallback` for install/uninstall/update; debounce (300 ms) and re-enumerate all profiles, swapping the id -> component map atomically so a launch on the main thread never sees a half-built catalogue.
+- `LauncherApps.getProfiles()` for work profile and private space; key rows by user *serial number* (stable across reboots), not profile index; badge icons via `getBadgedIcon`.
 - UI: single `EditText` + `RecyclerView`. Edge-to-edge, `OnBackInvokedCallback` (predictive back), TalkBack labels, large font scaling.
 - Wallpaper: transparent window, `windowShowWallpaper=true`. No wallpaper code.
 - Icons: decode off main thread, `LruCache`, size by `ActivityManager.getLauncherLargeIconSize()`.
 - Kill-safe: all state in core file; no singleton assumptions across process death.
-- Set-as-default prompt via `RoleManager.ROLE_HOME`.
-- Web search: always show a "Search the web for <query>" row pinned to the bottom whenever the query is non-empty (no weak-match heuristic). Fire `ACTION_WEB_SEARCH` first; if nothing handles it, fall back to `ACTION_VIEW` on a user-configurable search URL (default a privacy-respecting engine). The app performs no DNS or HTTP. Declare the `https` `ACTION_VIEW` and `ACTION_WEB_SEARCH` intents in `<queries>` so a handler can be checked; catch `ActivityNotFoundException` and hide the row.
+- Set-as-default prompt via `RoleManager.ROLE_HOME`, on a fresh start only. It must be a **result-bearing** launch (`startActivityForResult`): the permission controller resolves the requester with `Activity.getCallingPackage()`, which is null for a plain `startActivity`, and then silently ignores the request.
+- Label: `Oxide Launcher` (`app_name`); the package id stays `dev.oxide.launcher`.
+- Web search: show a "Search the web for <query>" row pinned to the bottom whenever the query is non-empty (no weak-match heuristic), but only when a handler exists. Fire `ACTION_WEB_SEARCH` first; if nothing handles it, fall back to `ACTION_VIEW` on a configurable search URL (default a privacy-respecting engine). The app performs no DNS or HTTP. Declare the `https` `ACTION_VIEW` and `ACTION_WEB_SEARCH` intents in `<queries>` so `queryIntentActivities` can answer without `QUERY_ALL_PACKAGES`; catch `ActivityNotFoundException`/`SecurityException` and tell the user.
 
 ## 7. Build pipeline and CI
 
 Local build — one entry point so humans and agents run the same commands:
 
 - One script, `./ci.sh`, runs exactly what CI runs (fmt check, clippy, tests, Android lint + JVM tests). No extra task runner. Document the individual commands in `AGENTS.md` (section 9).
-- Rust -> Android: `cargo-ndk -t arm64-v8a -t x86_64 -o app/src/main/jniLibs build --release`. Release packages arm64 only; debug also packages x86_64 so the emulator can run the same JNI path.
+- Rust -> Android: `cargo-ndk -t arm64-v8a -t x86_64 -o <build-dir>/generated/jniLibs build --release`. Release packages arm64 only; debug also packages x86_64 so the emulator runs the same JNI path.
 - Kotlin bindings (JNI backend): `cargo run -p bindgen -- bindings src:launcher_core <out-dir>`. The `bindgen` binary depends on `uniffi-bindgen-kotlin-jni` and calls `uniffi_bindgen_kotlin_jni::main`. Bindings are generated, never committed.
-- No JNA: the shell must not pull `net.java.dev.jna:jna`. This is a property of the JNI backend and is enforced in CI.
+- No JNA: the shell must not pull `net.java.dev.jna:jna`. Today it is simply absent from the dependency graph; a CI classpath assertion is planned (M6).
 - Gradle wires both before `preBuild` via plain Exec tasks (fewer moving parts than `org.mozilla.rust-android-gradle`).
-- ABI splits in Gradle; ship a universal APK for F-Droid parity.
+- One universal APK per build type, no ABI splits yet; F-Droid parity is the eventual goal.
 - Pin every tool that produces artifacts: Gradle wrapper, AGP, NDK, `cargo-ndk`, `cargo-fuzz`, `cargo-deny`. Bump deliberately, in their own commits, never implicitly. Follow the Rust `stable` channel (via `rust-toolchain.toml`) rather than a dated pin; the MSRV lives in `Cargo.toml`.
 
-CI (GitHub Actions), required on every PR. Pin actions by commit SHA; cache with `Swatinem/rust-cache` and `gradle/actions/setup-gradle`.
+CI (GitHub Actions), required on every PR. Pin actions by commit SHA; cache with `Swatinem/rust-cache` and `gradle/actions/setup-gradle`. Pinned versions: Gradle 8.12 (wrapper, with `distributionSha256Sum`), AGP 8.7.3, Kotlin 2.0.21, NDK 27.1, `cargo-ndk` 4.1.2, Rust `stable`.
 
-- Rust: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --locked`, `cargo test --doc`, `cargo deny check`, `cargo audit`.
-- Bindings drift: regenerate Kotlin bindings and `git diff --exit-code` — fails when a Rust change wasn't reflected in the build.
-- No-JNA: assert `net.java.dev.jna:jna` is absent from the runtime classpath (guards the JNI-backend decision).
-- Android: `./gradlew lint testDebugUnitTest assembleDebug assembleRelease`.
-- Cross-compile: build the core `.so` for every target ABI, then assert each is present in the release APK.
-- Manifest invariants: `aapt2 dump permissions` / `apkanalyzer` on the release APK asserts **no `INTERNET`** and no dangerous permissions by default; fail on regression. This is the plan's headline claim, so it is enforced, not documented.
-- Size: report APK + per-ABI `.so` size against the section 12 budget; fail on overage and comment the diff on the PR.
-- Reproducible build: rebuild with fixed `SOURCE_DATE_EPOCH` and `--remap-path-prefix`, compare SHA256 to the release artifact.
-- Scanner: `apkanalyzer`; optional MobSF, fail on high.
-- Scheduled (nightly): `cargo fuzz` smoke for a fixed budget; `cargo bench` trend for 10k-entry search.
-- Artifacts on tags: signed APK + SHA256 + PGP signature + test/size reports.
+Implemented today (`.github/workflows/ci.yml`):
+
+- Rust: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo test --workspace --locked` (includes doc tests), `cargo build --workspace --release --locked`.
+- Android: `./gradlew :app:lintDebug :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease`. The Gradle Rust tasks run `cargo ndk` and `bindgen` themselves; debug packages arm64-v8a + x86_64, release arm64 only.
+- Manifest invariant: `aapt2 dump permissions` on the release APK fails the job if `INTERNET` appears. This is the plan's headline claim, so it is enforced, not documented.
+- `./ci.sh` runs the same Rust and Android checks locally, and is the command agents run before finishing.
+
+Planned (M6):
+
+- `cargo deny check`, `cargo audit`; bindings-drift check (regenerate, `git diff --exit-code`).
+- No-JNA assertion on the runtime classpath (guards the JNI-backend decision).
+- Size budget with a per-ABI `.so` report; reproducible-build comparison; `apkanalyzer`/MobSF scan.
+- Nightly `cargo fuzz` smoke and `cargo bench` trend; signed artifacts (APK + SHA256 + PGP) on tags.
 
 CI is the source of truth: a change is not done until `./ci.sh` passes locally and the PR pipeline is green.
 
@@ -218,14 +226,16 @@ CI is the source of truth: a change is not done until `./ci.sh` passes locally a
 
 Layers, cheapest first:
 
-- Host unit tests (`cargo test`, no Android): index add/remove/update, ranking order, score normalization, tie-breaks, empty query, unicode/RTL/emoji labels, control-char sanitization, corrupt-file recovery.
+- Host unit tests (`cargo test`, no Android): index add/remove/update, ranking order, score normalization, tie-breaks, empty query, unicode/RTL/emoji labels, corrupt-file recovery. Label sanitization (control/format chars, truncation) is covered by JVM unit tests because it lives in the shell.
 - Property tests (`proptest`): arbitrary query strings never panic; scores are finite and totally ordered; every returned `Hit.id` exists in the entry set.
 - Determinism: frecency decay takes a `trait Clock`; core logic never calls `SystemTime::now()`. Tests inject a fixed clock, so results are reproducible across machines.
-- Fuzz (`cargo-fuzz`): `search` and store decode on adversarial bytes; nightly smoke plus longer scheduled runs.
-- Benchmarks (`criterion`): search over a committed 10k-entry fixture against the 5 ms budget; CI tracks regressions.
-- Golden fixtures: a checked-in synthetic dataset (very long names, Unicode, RTL, emoji, duplicate labels) shared by tests and manual runs.
-- Android instrumentation (`androidTest`): HOME role registration, app enumeration, launch intent, install/uninstall callback -> index update, set-as-default flow, the web-search row is always present for a non-empty query, and the fired intent carries an encoded query with the `ACTION_WEB_SEARCH` -> `ACTION_VIEW` fallback. Separate emulator-matrix workflow (API 33 and latest).
-- APK invariants: the manifest/permission assertions from section 7, plus a smoke test that the app starts with no network permission granted.
+- Fuzz (`cargo-fuzz`, planned): `search` and store decode on adversarial bytes; nightly smoke plus longer scheduled runs.
+- Benchmarks (`criterion`, planned): search over a committed 10k-entry fixture against the 5 ms budget; CI tracks regressions.
+- Fixtures: `core/tests/fixtures/labels.txt` is the small shared label list today; the adversarial golden set (very long names, RTL, emoji, duplicates) is planned.
+- Android instrumentation (`androidTest`, planned): HOME role registration, app enumeration, launch intent, install/uninstall callback -> index update, set-as-default flow, the web-search row for a non-empty query, and the fired intent carries an encoded query with the `ACTION_WEB_SEARCH` -> `ACTION_VIEW` fallback. Separate emulator-matrix workflow (API 33 and latest).
+- APK invariants: the manifest/permission assertions from section 7, plus a smoke test that the app starts with no network permission granted (planned).
+
+Current coverage: the host `cargo test` suite (ranking, decay/prune, persistence and corrupt-file recovery, proptest on queries) plus JVM unit tests for `AppKey` and `LabelSanitizer`. A manual emulator pass on API 36.1 (x86_64) covers enumeration, search, launch, frecency re-ranking, history across force-stop, the web-search intent, and granting `ROLE_HOME`. `androidTest` is not wired up yet.
 
 ## 9. LLM-assisted development
 
@@ -236,21 +246,21 @@ Expect this repo to be built largely with LLM agents. Shape it for that:
 - Host-testable core: every `core/` module is pure and covered by `cargo test`, so an agent can iterate without a device. Every behaviour change lands with a test in the same change.
 - Deterministic tests and fixtures (section 8): an agent can verify behaviour without flaky time or ordering.
 - Small, self-contained modules over shared mutable state: `index.rs`, `search.rs`, `history.rs`, `store.rs` (section 3) are natural, independently reviewable agent tasks.
-- Guardrails, not trust: generated code is untrusted input to review; `#![forbid(unsafe_code)]`, pinned deps, `cargo-deny`/`audit`, and the manifest-invariant job all run in CI and block the merge.
+- Guardrails, not trust: generated code is untrusted input to review; `#![deny(unsafe_code)]` (the only allow is scoped to the generated scaffolding), pinned deps, the manifest-invariant job, and — once M6 lands — `cargo-deny`/`audit`, all run in CI and block the merge.
 - Keep context in-repo and current: `plan.md` (this file), `AGENTS.md`, and the threat model are the working spec; update them when behaviour changes.
 - No invented versions or tool names: versions live in `rust-toolchain.toml`, the Gradle version catalog, and the pinned dependency list; agents read them, they don't guess.
 - Review gate: LLM-authored changes ship only through a human-reviewed PR with a green pipeline.
 
 ## 10. Milestones
 
-1. **M0, 2-3 d**: Lock the manifest/permission list and exported-component inventory. Pin `uniffi`, `uniffi-bindgen-kotlin-jni`, NDK, and AGP; track the Rust stable channel in `rust-toolchain.toml`. Spike the JNI bindgen end-to-end on a hello-world (one object, one record) before committing to it. Stand up `ci.sh`, `AGENTS.md`, and the CI skeleton (section 7) so every later milestone lands green. Confirm `minSdk` 33 device coverage and confirm `#![forbid(unsafe_code)]` works with UniFFI macro output (else fall back to `deny` + documented allow-list).
-2. **M1, 3-4 d**: Core crate: index, search, tests on host. No Android.
-3. **M2, 3-4 d**: Android skeleton, HOME role, enumerate apps via `LauncherApps`, launch app, UniFFI wired, ABI builds.
-4. **M3, 3 d**: Frecency history + persistence, install/uninstall callbacks, icons.
-5. **M4, 2-3 d**: Work profile and private space, accessibility labels, predictive back, settings screen.
-6. **M5, 2-3 d**: Optional features: web search (outbound intent), contacts, calc, double-tap lock. Each behind a setting, each with its own permission rationale.
-7. **M6, 3 d**: Hardening: manifest audit, fuzz core (`cargo-fuzz`), reproducible build, scanner reports, README threat model.
-8. **M7**: F-Droid metadata, signed release, changelog.
+1. **M0, 2-3 d — done**: Lock the manifest/permission list and exported-component inventory. Pin `uniffi`, `uniffi-bindgen-kotlin-jni`, NDK, and AGP; track the Rust stable channel in `rust-toolchain.toml`. Spike the JNI bindgen end-to-end on a hello-world (one object, one record) before committing to it. Stand up `ci.sh`, `AGENTS.md`, and the CI skeleton (section 7) so every later milestone lands green. Confirm `minSdk` 33 device coverage and settle the unsafe policy (`#![deny(unsafe_code)]` with a scoped allow for the generated scaffolding; `forbid` is impossible).
+2. **M1, 3-4 d — done**: Core crate: index, search, tests on host. No Android.
+3. **M2, 3-4 d — done**: Android skeleton, HOME role, enumerate apps via `LauncherApps`, launch app, UniFFI wired, ABI builds.
+4. **M3, 3 d — done**: Frecency history + persistence, install/uninstall callbacks, icons.
+5. **M4, 2-3 d — partial**: work profile/private space and predictive back are in; TalkBack/large-font polish and the settings screen are open.
+6. **M5, 2-3 d — partial**: web search (outbound intent) is in; contacts, calc, double-tap lock are open. Each stays behind a setting, each with its own permission rationale.
+7. **M6, 3 d — open**: hardening: `cargo deny`/`audit`, bindings-drift and no-JNA checks, size budget, reproducible build, scanner reports, fuzz/bench, `androidTest`, README threat model.
+8. **M7 — open**: F-Droid metadata, signed release, changelog.
 
 Total: roughly 3-4 weeks solo part-time to usable; M0-M3 gives daily-drivable build.
 
@@ -265,10 +275,12 @@ Total: roughly 3-4 weeks solo part-time to usable; M0-M3 gives daily-drivable bu
 ## 12. Definition of done
 
 - Cold start to usable search < 300 ms on mid-range device.
-- APK < 1.5 MB arm64-only, with a per-component budget (core `.so`, AndroidX, resources) tracked in CI. No JNA artifact (the JNA backend would add roughly 1.5 MB of code).
+- APK < 1.5 MB arm64-only, with a per-component budget (core `.so`, AndroidX, resources) tracked in CI. No JNA artifact (the JNA backend would add roughly 1.5 MB of code). Current release: 944 KB, `lib/arm64-v8a/liblauncher_core.so` 575 KB.
 - Manifest: zero dangerous permissions by default, and no exported component beyond the HOME activity and the optional accessibility service (exported only behind `BIND_ACCESSIBILITY_SERVICE`).
-- `./ci.sh` green: `cargo fmt --check`, `clippy -D warnings`, `cargo test`, bindings-drift check, Gradle `lint`/unit tests, cross-compile, manifest-invariant check, size budget.
+- `./ci.sh` green: `cargo fmt --check`, `clippy -D warnings`, `cargo test`, Gradle `lint`/unit tests, cross-compile and the manifest-invariant check. Bindings-drift and the size budget join once M6 lands.
 - Web search always offers a row for a non-empty query and opens the browser with a URL-encoded query; the release APK still requests no `INTERNET` permission.
 - Instrumentation tests pass on the API 33 + latest emulator matrix.
 - Clean `cargo audit`, `cargo deny`, scanner report with no high findings.
 - Reproducible build verified by a second builder.
+
+Current state: the size, manifest, `./ci.sh` (minus the not-yet-wired checks) and web-search items hold; instrumentation, `cargo deny`/`audit`, the size budget, reproducible-build comparison and the scanner are M6.
