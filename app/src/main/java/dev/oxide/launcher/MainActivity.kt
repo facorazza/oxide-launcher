@@ -123,7 +123,16 @@ class MainActivity : Activity() {
         if (!roles.isRoleAvailable(RoleManager.ROLE_HOME) || roles.isRoleHeld(RoleManager.ROLE_HOME)) {
             return
         }
-        runCatching { startActivity(roles.createRequestRoleIntent(RoleManager.ROLE_HOME)) }
+        // Must be a result-bearing launch: the permission controller learns the
+        // requesting package from Activity.getCallingPackage(), which is null
+        // for a plain startActivity(), and it then silently ignores the request.
+        @Suppress("DEPRECATION")
+        runCatching {
+            startActivityForResult(
+                roles.createRequestRoleIntent(RoleManager.ROLE_HOME),
+                REQUEST_HOME_ROLE,
+            )
+        }
     }
 
     private fun scheduleReload() {
@@ -189,5 +198,6 @@ class MainActivity : Activity() {
     private companion object {
         const val LIMIT = 50u
         const val RELOAD_DEBOUNCE_MS = 300L
+        const val REQUEST_HOME_ROLE = 1
     }
 }
