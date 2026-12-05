@@ -1,0 +1,22 @@
+Chrome
+Maps
+Camera
+Contacts
+Clock
+Files
+Settings
+Photos
+Music
+Messages
+Notes
+Calculator
+Recorder
+Podcasts
+البريد
+المتصفح
+موسيقى
+музыка
+Приложение
+音符
+🎵 Music
+A Very Long Application Name That Should Still Match Substrings

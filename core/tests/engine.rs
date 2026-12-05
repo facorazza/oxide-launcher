@@ -1,0 +1,49 @@
+//! The stateful facade, with an injected clock.
+
+use launcher_core::{Clock, Core, Entry, Kind};
+
+struct FixedClock(u64);
+
+impl Clock for FixedClock {
+    fn now_secs(&self) -> u64 {
+        self.0
+    }
+}
+
+fn app(id: &str, label: &str) -> Entry {
+    Entry {
+        id: id.to_owned(),
+        label: label.to_owned(),
+        package: "com.example".to_owned(),
+        user: 0,
+        kind: Kind::App,
+    }
+}
+
+#[test]
+fn launching_promotes_an_app_among_equal_labels() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = Core::with_clock(dir.path(), Box::new(FixedClock(1_000_000))).unwrap();
+    core.set_entries(vec![app("a", "Notes"), app("b", "Notes")]);
+
+    core.record_launch("b");
+    let hits = core.search("notes", 10);
+
+    assert_eq!(hits[0].id, "b");
+}
+
+#[test]
+fn flush_then_reopen_restores_entries_and_history() {
+    let dir = tempfile::tempdir().unwrap();
+    {
+        let core = Core::with_clock(dir.path(), Box::new(FixedClock(1_000))).unwrap();
+        core.set_entries(vec![app("a", "Alpha"), app("b", "Beta")]);
+        core.record_launch("b");
+        core.flush().unwrap();
+    }
+
+    let core = Core::with_clock(dir.path(), Box::new(FixedClock(1_000))).unwrap();
+    let hits = core.search("", 10);
+    assert_eq!(hits.len(), 2);
+    assert_eq!(hits[0].id, "b", "frecency should survive a restart");
+}
