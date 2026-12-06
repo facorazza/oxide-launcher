@@ -18,6 +18,9 @@ core/        Rust crate `launcher_core` — the core, host-testable
 bindgen/     Rust binary that generates the Kotlin bindings (JNI backend)
 fuzz/        cargo-fuzz targets (search, calc, store); own workspace
 app/         Android shell in Kotlin (HOME activity, LauncherApps, web search)
+scripts/     apk-audit, security-scan, bench-budget, sign-release
+docs/        release.md
+fastlane/    F-Droid title, descriptions and changelogs
 ```
 
 ## Commands

@@ -59,7 +59,7 @@ Requirements: a JDK 17, Android SDK with NDK 27.1 and `cargo-ndk`, and a Rust
 
 Run Gradle from the repository root: it invokes `cargo ndk` and the Kotlin
 bindings generator itself. Generated bindings and build output are never
-committed.
+committed. Releasing (offline signing, F-Droid) is covered in `docs/release.md`.
 
 ## Status
 

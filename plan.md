@@ -214,7 +214,7 @@ Local build — one entry point so humans and agents run the same commands:
 - One script, `./ci.sh`, runs exactly what CI runs (fmt check, clippy, tests, Android lint + JVM tests). No extra task runner. Document the individual commands in `AGENTS.md` (section 9).
 - Rust -> Android: `cargo-ndk -t arm64-v8a -t x86_64 -o <build-dir>/generated/jniLibs build --release`. Release packages arm64 only; debug also packages x86_64 so the emulator runs the same JNI path.
 - Kotlin bindings (JNI backend): `cargo run -p bindgen -- bindings src:launcher_core <out-dir>`. The `bindgen` binary depends on `uniffi-bindgen-kotlin-jni` and calls `uniffi_bindgen_kotlin_jni::main`. Bindings are generated, never committed.
-- No JNA: the shell must not pull `net.java.dev.jna:jna`. Today it is simply absent from the dependency graph; a CI classpath assertion is planned (M6).
+- No JNA: the shell must not pull `net.java.dev.jna:jna`. Today it is simply absent from the dependency graph; CI asserts it stays absent from the release runtime classpath.
 - Gradle wires both before `preBuild` via plain Exec tasks (fewer moving parts than `org.mozilla.rust-android-gradle`).
 - One universal APK per build type, no ABI splits yet; F-Droid parity is the eventual goal.
 - Pin every tool that produces artifacts: Gradle wrapper, AGP, NDK, `cargo-ndk`, `cargo-fuzz`, `cargo-deny`. Bump deliberately, in their own commits, never implicitly. Follow the Rust `stable` channel (via `rust-toolchain.toml`) rather than a dated pin; the MSRV lives in `Cargo.toml`.
@@ -235,7 +235,7 @@ Implemented today (`.github/workflows/ci.yml`):
 - Dependency verification: `gradle/verification-metadata.xml` pins the SHA-256 of every Maven artifact and its metadata; an unknown or modified artifact fails any Gradle task.
 - `./ci.sh` runs the same Rust and Android checks locally (including `cargo audit`, `cargo deny`, the APK audit, the search budget and the bindings diff), and is the command agents run before finishing.
 
-Planned (M6):
+Deferred (not in the definition of done):
 
 - Historical benchmark trend tracking (the absolute 5 ms budget is enforced today).
 - Install/uninstall instrumentation needs a fixture APK.
@@ -253,7 +253,7 @@ Layers, cheapest first:
 - Benchmarks (`criterion`): `core/benches/search.rs` builds a deterministic 10k-entry catalogue (plus frecency on the first hundred) and times a 3-letter query, the empty query and a no-match query. On the host, release profile: about 2.2 ms, 1.4 ms and 0.7 ms respectively, inside the 5 ms budget. `scripts/bench-budget.py` runs the benchmark and fails CI if any case exceeds 5 ms; historical trend tracking is not implemented.
 - Fixtures: `core/tests/fixtures/labels.txt` is the small shared label list today; the adversarial golden set (very long names, RTL, emoji, duplicates) is planned.
 - Android instrumentation (`androidTest`): `MainActivityTest` grants `ROLE_HOME` through the shell, wakes the device, resets settings, then checks that the app list enumerates, the calculator row appears for `2*(3+4)` and not for `1/0`, the web-search row carries the typed query, the fired `ACTION_WEB_SEARCH` intent carries it as `SearchManager.QUERY`, and when nothing handles that intent the `ACTION_VIEW` fallback carries the encoded URL. `SettingsActivityTest` checks the three section headers, choosing an engine (Bing) persists its template and hides the custom field, and a custom URL is rejected then autosaved. `RoleRequestTest` drops the role, stubs the system dialog and asserts the `REQUEST_ROLE` intent names `ROLE_HOME`, then restores the role. CI runs `connectedDebugAndroidTest` on API 33 and API 36 `google_apis` emulators. Still not covered: install/uninstall callbacks (they need a fixture APK).
-- APK invariants: the manifest/permission assertions from section 7, plus a smoke test that the app starts with no network permission granted (planned).
+- APK invariants: the manifest/permission assertions in `scripts/apk-audit.py`, plus the instrumented tests, which run with no network permission because the APK never requests `INTERNET`.
 
 Current coverage: the host `cargo test` suite (ranking including contact exclusion, decay/prune, persistence and corrupt-file recovery including contact rows never reaching the store, calculator evaluation including depth/length limits and a proptest on arbitrary input, proptest on queries) plus JVM unit tests for `AppKey`, `ContactKey`, `LabelSanitizer` and `SearchUrl` (including the built-in engine table) and instrumented tests for enumeration, the calculator row, the web-search row, the fired intent and its `ACTION_VIEW` fallback, the settings sections/engine picker/URL autosave, and the first-run role request. A manual emulator pass on API 36.1 (x86_64) covers enumeration, search, launch, frecency re-ranking, history across force-stop, the web-search intent, granting `ROLE_HOME`, the calculator row, the settings screen (sections, all toggles, engine picker, autosaved custom URL, invalid-URL error with the last valid template kept, and system-bar insets), contacts (permission grant, denial, revocation, search, contact-card launch, and toggling off), and double-tap lock (service enable, status display and locking the screen).
 
@@ -266,7 +266,7 @@ Expect this repo to be built largely with LLM agents. Shape it for that:
 - Host-testable core: every `core/` module is pure and covered by `cargo test`, so an agent can iterate without a device. Every behaviour change lands with a test in the same change.
 - Deterministic tests and fixtures (section 8): an agent can verify behaviour without flaky time or ordering.
 - Small, self-contained modules over shared mutable state: `index.rs`, `search.rs`, `history.rs`, `store.rs` (section 3) are natural, independently reviewable agent tasks.
-- Guardrails, not trust: generated code is untrusted input to review; `#![deny(unsafe_code)]` (the only allow is scoped to the generated scaffolding), pinned deps, the manifest-invariant job, and — once M6 lands — `cargo-deny`/`audit`, all run in CI and block the merge.
+- Guardrails, not trust: generated code is untrusted input to review; `#![deny(unsafe_code)]` (the only allow is scoped to the generated scaffolding), pinned deps, the manifest-invariant job, and `cargo-deny`/`audit`/dependency verification all run in CI and block the merge.
 - Keep context in-repo and current: `plan.md` (this file), `AGENTS.md`, and the threat model are the working spec; update them when behaviour changes.
 - No invented versions or tool names: versions live in `rust-toolchain.toml`, the Gradle version catalog, and the pinned dependency list; agents read them, they don't guess.
 - Review gate: LLM-authored changes ship only through a human-reviewed PR with a green pipeline.
