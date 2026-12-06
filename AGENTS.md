@@ -63,7 +63,10 @@ wrapper properties, and the CI env; bump them in their own commits.
 - Every behaviour change lands with a test in the same change.
 - Tests must be deterministic: the core takes a `Clock`, and core logic never
   calls `SystemTime::now()` directly. Inject `FixedClock` in tests.
-- Do not add a dependency without updating `plan.md` section 4.
+- Do not add a dependency without updating `plan.md` section 4. After adding a
+  Gradle dependency, regenerate `gradle/verification-metadata.xml` with
+  `./gradlew --write-verification-metadata sha256 <tasks>` and commit it; an
+  unknown artifact fails every Gradle build.
 - `core` is `#![deny(unsafe_code)]`; the only `unsafe` is UniFFI's generated
   scaffolding, and the `allow` for it is scoped to that one module.
 - Launch apps only through `LauncherApps`; never build an `Intent` from a

@@ -87,7 +87,7 @@ Build and supply chain:
 - R8 full mode, resource shrinking.
 - `cargo-deny` + `cargo-audit` in CI (`ci.sh` and the PR workflow). `Cargo.lock` is committed and every build passes `--locked`.
 - Dependencies in core: `uniffi` (`default-features = false`), `uniffi-bindgen-kotlin-jni-runtime`, `nucleo-matcher`, `postcard`, `serde`, `thiserror`. Build-time only: `uniffi-bindgen-kotlin-jni`. Test/bench-only: `proptest`, `tempfile`, `criterion`. Nothing else without review. No JNA.
-- Gradle: AndroidX `core-ktx` + `recyclerview` and `kotlinx-coroutines-android`; `junit` is test-only. `androidx.profileinstaller` and `androidx.startup` are excluded from every configuration: the launcher ships no baseline profile or startup initialiser, and their manifest components would otherwise appear in the release APK. Dependency verification (`gradle/verification-metadata.xml`) is planned for M6.
+- Gradle: AndroidX `core-ktx` + `recyclerview` and `kotlinx-coroutines-android`; `junit` is test-only. `androidx.profileinstaller` and `androidx.startup` are excluded from every configuration: the launcher ships no baseline profile or startup initialiser, and their manifest components would otherwise appear in the release APK. Dependency verification is committed in `gradle/verification-metadata.xml` (SHA-256, metadata checked): an unknown or modified artifact fails the build.
 - Reproducible builds: fixed NDK version, `--remap-path-prefix`, `SOURCE_DATE_EPOCH`. Two clean release builds are compared byte-for-byte in CI today; target F-Droid reproducible-build verification.
 - Sign release with offline key. Publish APK + PGP signature + SHA256.
 - `unsafe` in Rust core: `#![deny(unsafe_code)]`. The generated JNI scaffolding contains `unsafe` (and is edition-2021-style), so `forbid` is impossible; it is included in a module with `#[allow(unsafe_code)]` + `#[allow(unsafe_op_in_unsafe_fn)]`. Everything hand-written stays denied.
@@ -231,6 +231,7 @@ Implemented today (`.github/workflows/ci.yml`):
 - Reproducible build: after a clean rebuild, the unsigned release APK must be byte-identical to the first build.
 - Instrumentation: a separate CI job boots an API 33 and an API 36 `google_apis` x86_64 emulator and runs `:app:connectedDebugAndroidTest` on each; the tests grant `ROLE_HOME` through the shell and wake the device themselves.
 - Independent static scan: `scripts/security-scan.py` runs `mobsfscan` (with `semgrep`) over the Kotlin/Rust sources and the merged release manifest, fails on ERROR/WARNING findings, prints every finding and uploads the JSON report. It runs after the release build in the Android job; `ci.sh` runs it when `mobsfscan` is on PATH.
+- Dependency verification: `gradle/verification-metadata.xml` pins the SHA-256 of every Maven artifact and its metadata; an unknown or modified artifact fails any Gradle task.
 - `./ci.sh` runs the same Rust and Android checks locally (including `cargo audit`, `cargo deny`, the APK audit, the search budget and the bindings diff), and is the command agents run before finishing.
 
 Planned (M6):
@@ -276,7 +277,7 @@ Expect this repo to be built largely with LLM agents. Shape it for that:
 4. **M3, 3 d — done**: Frecency history + persistence, install/uninstall callbacks, icons.
 5. **M4, 2-3 d — done**: work profile/private space, badged icons, predictive back, TalkBack labels/large fonts and the settings screen.
 6. **M5, 2-3 d — done**: web search (outbound intent), the calculator, opt-in contacts and double-tap lock are in. Each stays behind a setting, each with its own permission rationale; double-tap lock additionally requires the user to enable the optional accessibility service.
-7. **M6, 3 d — partial**: hardening started: `cargo audit`, `cargo deny`, no-JNA, generated-bindings and bindings-reproducibility checks, the APK/`.so` size budget, a deterministic APK audit, an independent mobsfscan pass, a reproducible release build, the README threat model, a criterion benchmark whose 5 ms budget CI enforces, a nightly fuzz smoke and an API 33 + API 36 instrumentation matrix (including the fired web-search intent and the first-run role request) are in; historical benchmark tracking, signed artifacts and the remaining instrumentation cases remain.
+7. **M6, 3 d — partial**: hardening started: `cargo audit`, `cargo deny`, Gradle dependency verification, no-JNA, generated-bindings and bindings-reproducibility checks, the APK/`.so` size budget, a deterministic APK audit, an independent mobsfscan pass, a reproducible release build, the README threat model, a criterion benchmark whose 5 ms budget CI enforces, a nightly fuzz smoke and an API 33 + API 36 instrumentation matrix (including the fired web-search intent and the first-run role request) are in; historical benchmark tracking, signed artifacts and the remaining instrumentation cases remain.
 8. **M7 — open**: F-Droid metadata, signed release, changelog.
 
 Total: roughly 3-4 weeks solo part-time to usable; M0-M3 gives daily-drivable build.
@@ -294,11 +295,11 @@ Total: roughly 3-4 weeks solo part-time to usable; M0-M3 gives daily-drivable bu
 - Cold start to usable search < 300 ms on mid-range device.
 - APK < 1.5 MB arm64-only, with a per-component budget (core `.so`, AndroidX, resources) tracked in CI. No JNA artifact (the JNA backend would add roughly 1.5 MB of code). Current release: 995 KB, `lib/arm64-v8a/liblauncher_core.so` 608 KB.
 - Manifest: no dangerous permission is requested or used by default (`READ_CONTACTS` is declared for the opt-in contacts feature and requested only when enabled), and no exported component beyond the HOME activity and the optional accessibility service (exported only behind `BIND_ACCESSIBILITY_SERVICE`).
-- `./ci.sh` green: `cargo fmt --check`, `clippy -D warnings`, `cargo test`, `cargo audit`, Gradle `lint`/unit tests, cross-compile, the manifest-invariant check and the size budget.
+- `./ci.sh` green: `cargo fmt --check`, `clippy -D warnings`, `cargo test`, `cargo audit`, Gradle `lint`/unit tests, cross-compile, the APK audit, the search budget and the size budget.
 - Web search offers a row for a non-empty query when enabled (the default) and opens the browser with a URL-encoded query; the release APK still requests no `INTERNET` permission.
 - The calculator evaluates arithmetic locally: complete expressions yield a result row, incomplete ones do not, and no permission or network is involved.
 - Instrumentation tests pass on the CI emulators (API 33 and API 36).
-- Clean `cargo audit` (warnings reviewed), `cargo deny`, a mobsfscan report with no ERROR/WARNING findings, and a clean nightly fuzz smoke.
+- Clean `cargo audit` (warnings reviewed), `cargo deny`, a mobsfscan report with no ERROR/WARNING findings, Gradle dependency verification, and a clean nightly fuzz smoke.
 - Reproducible build: two clean builds produce byte-identical unsigned APKs.
 
-Current state: the size, manifest, `./ci.sh` (including `cargo audit`, `cargo deny` and bindings reproducibility), no-JNA, generated-bindings, APK-audit, search-budget enforcement, reproducible-build, fuzz, mobsfscan, API 33 + 36 instrumentation and web-search items hold; historical benchmark tracking, signed artifacts and the remaining instrumentation cases are M6.
+Current state: the size, manifest, `./ci.sh` (including `cargo audit`, `cargo deny` and bindings reproducibility), dependency verification, no-JNA, generated-bindings, APK-audit, search-budget enforcement, reproducible-build, fuzz, mobsfscan, API 33 + 36 instrumentation and web-search items hold; historical benchmark tracking, signed artifacts and the remaining instrumentation cases are M6.
