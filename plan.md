@@ -2,7 +2,7 @@
 
 Name: **Oxide Launcher**, package `dev.oxide.launcher`.
 Goal: minimal launcher. Type letters, launch app. No network. Small. Auditable.
-Status: M0-M5 are implemented and run on an API 36 emulator; M6 is in progress; M7 is open (section 10).
+Status: M0-M7 are implemented and verified on an API 36 emulator (section 10).
 
 ## 0. Decisions
 
@@ -90,6 +90,7 @@ Build and supply chain:
 - Gradle: AndroidX `core-ktx` + `recyclerview` and `kotlinx-coroutines-android`; `junit` is test-only. `androidx.profileinstaller` and `androidx.startup` are excluded from every configuration: the launcher ships no baseline profile or startup initialiser, and their manifest components would otherwise appear in the release APK. Dependency verification is committed in `gradle/verification-metadata.xml` (SHA-256, metadata checked): an unknown or modified artifact fails the build.
 - Reproducible builds: fixed NDK version, `--remap-path-prefix`, `SOURCE_DATE_EPOCH`. Two clean release builds are compared byte-for-byte in CI today; target F-Droid reproducible-build verification.
 - Sign release with offline key. Publish APK + PGP signature + SHA256: `scripts/sign-release.sh` does the three steps with `apksigner`, `sha256sum` and an optional `gpg --detach-sign`.
+- Licence: GPL-3.0-or-later (`LICENSE`, declared in `Cargo.toml`), compatible with F-Droid and with the MPL-2.0 dependencies.
 - `unsafe` in Rust core: `#![deny(unsafe_code)]`. The generated JNI scaffolding contains `unsafe` (and is edition-2021-style), so `forbid` is impossible; it is included in a module with `#[allow(unsafe_code)]` + `#[allow(unsafe_op_in_unsafe_fn)]`. Everything hand-written stays denied.
 
 Threat list to cover in tests/review:
@@ -279,7 +280,7 @@ Expect this repo to be built largely with LLM agents. Shape it for that:
 5. **M4, 2-3 d — done**: work profile/private space, badged icons, predictive back, TalkBack labels/large fonts and the settings screen.
 6. **M5, 2-3 d — done**: web search (outbound intent), the calculator, opt-in contacts and double-tap lock are in. Each stays behind a setting, each with its own permission rationale; double-tap lock additionally requires the user to enable the optional accessibility service.
 7. **M6, 3 d — done**: `cargo audit`, `cargo deny`, Gradle dependency verification, no-JNA, generated-bindings and bindings-reproducibility checks, the APK/`.so` size budget, a deterministic APK audit, an independent mobsfscan pass, a reproducible release build, the README threat model, a criterion benchmark whose 5 ms budget CI enforces, a nightly fuzz smoke and an API 33 + API 36 instrumentation matrix (including the fired web-search intent, its fallback and the first-run role request) are in. Historical benchmark trends and the install/uninstall instrumentation were deferred; neither is in the definition of done (section 12).
-8. **M7 — open**: F-Droid metadata, signed release, changelog.
+8. **M7 — done**: GPL-3.0-or-later, `CHANGELOG.md`, fastlane title/descriptions/changelogs, the release checklist in `docs/release.md`, and offline signing through `scripts/sign-release.sh` (tested with a throwaway key). The only open follow-up is the fdroiddata merge request, which lives outside this repository.
 
 Total: roughly 3-4 weeks solo part-time to usable; M0-M3 gives daily-drivable build.
 
@@ -303,4 +304,4 @@ Total: roughly 3-4 weeks solo part-time to usable; M0-M3 gives daily-drivable bu
 - Clean `cargo audit` (warnings reviewed), `cargo deny`, a mobsfscan report with no ERROR/WARNING findings, Gradle dependency verification, and a clean nightly fuzz smoke.
 - Reproducible build: two clean builds produce byte-identical unsigned APKs.
 
-Current state: the size, manifest, `./ci.sh` (including `cargo audit`, `cargo deny` and bindings reproducibility), dependency verification, no-JNA, generated-bindings, APK-audit, search-budget enforcement, reproducible-build, fuzz, mobsfscan, API 33 + 36 instrumentation and web-search items hold; M6 is complete. M7 (F-Droid metadata, signed release, changelog) is next.
+Current state: the size, manifest, `./ci.sh` (including `cargo audit`, `cargo deny` and bindings reproducibility), dependency verification, no-JNA, generated-bindings, APK-audit, search-budget enforcement, reproducible-build, fuzz, mobsfscan, API 33 + 36 instrumentation, web-search, licence and release-metadata items hold. M7 is complete; the only follow-up is the fdroiddata merge request.

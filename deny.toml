@@ -14,8 +14,8 @@ version = 2
 
 [licenses]
 version = 2
-# Workspace crates are not published and have no license yet; F-Droid metadata
-# will pin the project licence in M7. Third-party crates are what matter here.
+# Workspace crates are GPL-3.0-or-later; third-party crates are what the
+# allow-list below governs.
 private = { ignore = true }
 # Permissive licences only; all of these are OSI-approved or public-domain
 # dedications. MPL-2.0 (uniffi, nucleo) is file-level copyleft and is fine for

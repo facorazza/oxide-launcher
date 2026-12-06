@@ -1,0 +1,1 @@
+First release: fuzzy app search with frecency ranking, a local calculator, optional web search, opt-in contact search and double-tap lock. No INTERNET permission and no tracking.

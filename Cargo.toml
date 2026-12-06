@@ -6,6 +6,7 @@ members = ["core", "bindgen"]
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.85"
+license = "GPL-3.0-or-later"
 # Neither crate is published; the launcher ships as an APK.
 publish = false
 

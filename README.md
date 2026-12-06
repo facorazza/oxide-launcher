@@ -63,7 +63,23 @@ committed.
 
 ## Status
 
-Milestones M0-M5 are implemented: core search and history, the Android shell,
-work profiles, icons, settings, web search, the calculator, opt-in contacts and
-double-tap lock. Hardening (M6) and release packaging (M7) are in progress; see
-`plan.md`.
+Milestones M0-M7 are implemented: core search and history, the Android shell,
+work profiles, icons, settings, web search, the calculator, opt-in contacts,
+double-tap lock, the hardening work, and release metadata. `plan.md` is the
+design source of truth; `CHANGELOG.md` records user-visible changes and
+`docs/release.md` is the release checklist.
+
+## Verifying a release
+
+Release APKs are signed with an offline key and published with a SHA-256 and a
+detached PGP signature:
+
+```sh
+sha256sum -c app-release.apk.sha256
+gpg --verify app-release.apk.asc app-release.apk
+```
+
+## Licence
+
+Oxide Launcher is free software under the GNU General Public License, version 3
+or later. See `LICENSE`.
