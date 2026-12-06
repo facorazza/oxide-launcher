@@ -32,6 +32,8 @@ app/         Android shell in Kotlin (HOME activity, LauncherApps, web search)
   — check the release APK's permissions, components, flags and size
 - `python3 scripts/security-scan.py` — independent mobsfscan pass over the
   sources and merged release manifest; needs `pip install mobsfscan semgrep`
+- `scripts/sign-release.sh <apk> [out-dir]` — sign, checksum and (given
+  `GPG_KEY_ID`) PGP-sign a release APK with the offline key
 - `cargo test --workspace --locked` — host test suite only
 - `cargo clippy --workspace --all-targets --locked -- -D warnings` — lint only
 - `cargo audit` — RustSec advisories against `Cargo.lock`

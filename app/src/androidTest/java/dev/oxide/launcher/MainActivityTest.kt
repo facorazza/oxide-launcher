@@ -4,8 +4,10 @@ import android.app.Activity
 import android.app.Instrumentation.ActivityResult
 import android.app.SearchManager
 import android.app.role.RoleManager
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.SystemClock
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
@@ -21,6 +23,7 @@ import androidx.test.espresso.intent.Intents
 import androidx.test.espresso.intent.Intents.intended
 import androidx.test.espresso.intent.Intents.intending
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasData
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.withId
@@ -49,6 +52,13 @@ class MainActivityTest {
     @Before
     fun wakeDevice() {
         TestDevice.wake()
+        // Each test starts from default settings, so the web row and the
+        // search template do not depend on whichever test ran before.
+        ApplicationProvider.getApplicationContext<Context>()
+            .getSharedPreferences("settings", Context.MODE_PRIVATE)
+            .edit()
+            .clear()
+            .commit()
         Intents.init()
     }
 
@@ -114,6 +124,32 @@ class MainActivityTest {
             allOf(
                 hasAction(Intent.ACTION_WEB_SEARCH),
                 hasExtra(SearchManager.QUERY, query),
+            ),
+        )
+    }
+
+    @Test
+    fun web_search_falls_back_to_view_when_nothing_handles_the_search() {
+        val query = "qzx"
+        intending(hasAction(Intent.ACTION_WEB_SEARCH)).respondWithFunction {
+            throw ActivityNotFoundException("no search app installed")
+        }
+        intending(hasAction(Intent.ACTION_VIEW))
+            .respondWith(ActivityResult(Activity.RESULT_OK, null))
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            onView(withId(R.id.search))
+                .perform(replaceText(query), closeSoftKeyboard())
+            val row = ApplicationProvider.getApplicationContext<Context>()
+                .getString(R.string.search_web, query)
+            onView(withText(row)).perform(click())
+        }
+
+        val settings = Settings(ApplicationProvider.getApplicationContext<Context>())
+        intended(
+            allOf(
+                hasAction(Intent.ACTION_VIEW),
+                hasData(Uri.parse(SearchUrl.apply(settings.searchUrl, Uri.encode(query)))),
             ),
         )
     }
