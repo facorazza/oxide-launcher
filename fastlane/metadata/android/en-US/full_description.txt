@@ -8,8 +8,7 @@ Features:
 - an arithmetic row that never leaves the device
 - optional web search with a picker for DuckDuckGo, Google, Bing, Brave Search, Startpage or a custom https template
 - opt-in contact search: names are read only while the setting is on, never stored
-- optional double-tap lock through a minimal accessibility service
 
-Permissions are opt-in and explained in the app: READ_CONTACTS only while contact search is on, and the accessibility service only if you enable double-tap lock. Settings autosave; there is no save button.
+Permissions are opt-in and explained in the app: READ_CONTACTS only while contact search is on. Settings autosave; there is no save button.
 
 Oxide Launcher is free software under the GNU General Public License v3.0 or later. The ranking, history and calculator live in a Rust core; the Android shell is Kotlin.

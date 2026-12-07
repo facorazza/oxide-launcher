@@ -19,8 +19,6 @@ All notable changes to Oxide Launcher are recorded here. The format follows
   validated custom URL.
 - Opt-in contact search. Names are read only while the setting is on and
   `READ_CONTACTS` is held; they are never written to the store or history.
-- Optional double-tap lock through an accessibility service that reads no
-  window content and performs one global action.
 
 ### Security
 

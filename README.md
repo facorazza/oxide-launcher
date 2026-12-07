@@ -1,10 +1,9 @@
 # Oxide Launcher
 
 A small, local-only Android home screen. Fuzzy search over installed apps,
-frecency ranking, optional web search, an arithmetic row, opt-in contact search
-and an optional double-tap lock. The ranking, history and calculator live in a
-Rust core (`launcher_core`); the Kotlin shell only enumerates, renders and
-launches.
+frecency ranking, optional web search, an arithmetic row and opt-in contact
+search. The ranking, history and calculator live in a Rust core
+(`launcher_core`); the Kotlin shell only enumerates, renders and launches.
 
 `plan.md` is the design source of truth. This README is the short version,
 including the threat model.
@@ -25,7 +24,6 @@ including the threat model.
 | Permission | When | Why |
 | --- | --- | --- |
 | `READ_CONTACTS` | Only if the user turns contact search on | Read contact display names to search them. Requested at runtime; a denial leaves the feature off. |
-| `BIND_ACCESSIBILITY_SERVICE` | Only if the user enables the optional lock service | Perform `GLOBAL_ACTION_LOCK_SCREEN` on a double-tap. The service declares `canRetrieveWindowContent="false"`, listens only to its own package and does nothing else. |
 
 The launcher role (`ROLE_HOME`) is requested through `RoleManager` and is the
 only privileged capability the app needs to be a home screen.
@@ -40,12 +38,8 @@ only privileged capability the app needs to be a home screen.
 | Tampered or corrupt history file | `postcard` decode failure resets history rather than crashing; the file is replaced atomically (write, fsync, rename). |
 | Work profile / private space confusion | `Entry` carries the `UserHandle`; ids contain the stable user serial, and profiles are never mixed. |
 | Contact exposure | Contact names are read only while the opt-in setting is on and `READ_CONTACTS` is held. They are ranked in memory, never written to the store (`Core::flush` drops `Kind::Contact`), never added to history, and never part of the empty-query home list. A row opening the contact card uses a `content://` URI built from the provider id. |
-| Accessibility overreach | The optional service exists only for locking. It reads no window content, subscribes only to its own package's window changes and performs exactly one global action. It is never enabled by the app: the setting opens system Accessibility settings. |
-| Overlay or tap-jacking | The HOME activity is the only exported activity; settings are `exported="false"`. The lock service is exported only behind the platform's `BIND_ACCESSIBILITY_SERVICE` permission. |
+| Overlay or tap-jacking | `MainActivity` is the only exported component; settings are `exported="false"` and there is no service or receiver that another app can bind or trigger. |
 | Search URL injection | The web-search template must be an absolute `https` URL with exactly one `{query}` placeholder. The query is inserted as `Uri.encode(query)` and no format specifiers or alternate schemes are accepted. |
-
-Scanner warnings about the accessibility service are expected and are one of the
-reasons the feature is off by default and can be omitted entirely.
 
 ## Build and test
 
@@ -84,7 +78,7 @@ app's approach.
 
 Milestones M0-M7 are implemented: core search and history, the Android shell,
 work profiles, icons, settings, web search, the calculator, opt-in contacts,
-double-tap lock, the hardening work, and release metadata. `plan.md` is the
+the hardening work, and release metadata. `plan.md` is the
 design source of truth; `CHANGELOG.md` records user-visible changes and
 `docs/release.md` is the release checklist.
 

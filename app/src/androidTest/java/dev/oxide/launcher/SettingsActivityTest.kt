@@ -2,6 +2,7 @@ package dev.oxide.launcher
 
 import android.content.Context
 import android.view.View
+import android.widget.Switch
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso.onData
@@ -18,6 +19,7 @@ import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.hamcrest.Matchers.anything
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -49,7 +51,24 @@ class SettingsActivityTest {
         ActivityScenario.launch(SettingsActivity::class.java).use {
             onView(withText(R.string.settings_section_search)).check(matches(isDisplayed()))
             onView(withText(R.string.settings_section_results)).check(matches(isDisplayed()))
-            onView(withText(R.string.settings_section_gestures)).check(matches(isDisplayed()))
+        }
+    }
+
+    @Test
+    fun the_calculator_is_on_by_default() {
+        ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val calculator = activity.findViewById<Switch>(R.id.calculator)
+                assertTrue("a fresh install must offer the calculator", calculator.isChecked)
+            }
+        }
+    }
+
+    @Test
+    fun turning_the_calculator_off_is_stored() {
+        ActivityScenario.launch(SettingsActivity::class.java).use {
+            onView(withId(R.id.calculator)).perform(click())
+            assertFalse(Settings(context).calculatorEnabled)
         }
     }
 

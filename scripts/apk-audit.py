@@ -34,12 +34,7 @@ EXPECTED_ACTIVITIES = {
 }
 
 # component -> (exported, required permission)
-EXPECTED_SERVICES = {
-    "dev.oxide.launcher.LockService": (
-        True,
-        "android.permission.BIND_ACCESSIBILITY_SERVICE",
-    ),
-}
+EXPECTED_SERVICES: dict[str, tuple[bool, str]] = {}
 
 ATTR = re.compile(r":([A-Za-z]+)\([^)]*\)=\"?([^\"\n]*)\"?")
 COMPONENT = re.compile(r"^\s*E: (activity|service|provider|receiver)\b[^\n]*\n((?:\s*A: [^\n]*\n)*)", re.M)

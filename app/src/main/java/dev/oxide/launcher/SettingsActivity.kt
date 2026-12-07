@@ -2,10 +2,8 @@ package dev.oxide.launcher
 
 import android.Manifest
 import android.app.Activity
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
-import android.provider.Settings as SystemSettings
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.AdapterView
@@ -51,8 +49,8 @@ class SettingsActivity : Activity() {
         contacts = findViewById(R.id.contacts)
 
         setupSearch()
+        setupResults()
         setupContacts()
-        setupLock()
     }
 
     private fun setupSearch() {
@@ -114,6 +112,14 @@ class SettingsActivity : Activity() {
         }
     }
 
+    private fun setupResults() {
+        val calculator = findViewById<Switch>(R.id.calculator)
+        calculator.isChecked = settings.calculatorEnabled
+        calculator.setOnCheckedChangeListener { _, checked ->
+            settings.calculatorEnabled = checked
+        }
+    }
+
     private fun setupContacts() {
         // A revoked permission wins over a stale preference.
         if (!hasContactsPermission() && settings.contactsEnabled) settings.contactsEnabled = false
@@ -130,42 +136,6 @@ class SettingsActivity : Activity() {
                 }
             }
         }
-    }
-
-    private fun setupLock() {
-        val lock = findViewById<Switch>(R.id.double_tap_lock)
-        lock.isChecked = settings.doubleTapLock
-        lock.setOnCheckedChangeListener { _, checked ->
-            settings.doubleTapLock = checked
-            updateLockStatus()
-            // The app cannot enable an accessibility service itself; send the
-            // user to the only place that can.
-            if (checked && !LockService.isConnected) {
-                startActivity(Intent(SystemSettings.ACTION_ACCESSIBILITY_SETTINGS))
-            }
-        }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        // The user may have enabled the service while system settings were open.
-        updateLockStatus()
-    }
-
-    private fun updateLockStatus() {
-        val status = findViewById<TextView>(R.id.lock_status)
-        if (!settings.doubleTapLock) {
-            status.visibility = View.GONE
-            return
-        }
-        status.visibility = View.VISIBLE
-        status.setText(
-            if (LockService.isConnected) {
-                R.string.settings_lock_status_on
-            } else {
-                R.string.settings_lock_status_off
-            },
-        )
     }
 
     /** Autosave: leaving the field, pressing Done or leaving the screen commits. */

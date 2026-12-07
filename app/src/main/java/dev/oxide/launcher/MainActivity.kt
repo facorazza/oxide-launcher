@@ -1,7 +1,6 @@
 package dev.oxide.launcher
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.ActivityManager
 import android.app.role.RoleManager
@@ -16,8 +15,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.UserHandle
 import android.provider.ContactsContract
-import android.view.GestureDetector
-import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
@@ -128,7 +125,6 @@ class MainActivity : Activity() {
 
         registerBackHandler()
         applySystemBarInsets()
-        registerDoubleTapLock()
         // A launcher must be typeable on arrival, without a tap on the box.
         // The window stays edge-to-edge and the IME inset lifts the search box,
         // so do not let the system resize or pan it. setSoftInputMode replaces
@@ -187,32 +183,6 @@ class MainActivity : Activity() {
             insets
         }
         ViewCompat.requestApplyInsets(root)
-    }
-
-    /**
-     * Double-tap on empty space locks the screen, but only when the user turned
-     * the setting on and enabled the optional accessibility service.
-     */
-    @SuppressLint("ClickableViewAccessibility") // Taps still go to children; this only adds a gesture.
-    private fun registerDoubleTapLock() {
-        val detector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
-            override fun onDoubleTap(event: MotionEvent): Boolean {
-                if (!settings.doubleTapLock) return false
-                if (!LockService.lockScreen()) {
-                    Toast.makeText(
-                        this@MainActivity,
-                        R.string.settings_lock_unavailable,
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                }
-                return true
-            }
-        })
-        // The root sees taps on the background; the list consumes its own, so
-        // it needs the same detector to cover empty list space.
-        val listener = View.OnTouchListener { _, event -> detector.onTouchEvent(event) }
-        findViewById<View>(R.id.root).setOnTouchListener(listener)
-        findViewById<RecyclerView>(R.id.results).setOnTouchListener(listener)
     }
 
     private fun resetQuery() {

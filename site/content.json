@@ -51,15 +51,11 @@
     {
       "title": "Contacts, only if you ask",
       "body": "Off by default. When you turn it on, names are read in memory while you type, ranked next to apps, and dropped before anything is written to disk."
-    },
-    {
-      "title": "Double-tap to lock",
-      "body": "An optional accessibility service with exactly one job: GLOBAL_ACTION_LOCK_SCREEN. It reads no window content, listens only to its own package and is enabled in system settings, not by the app."
     }
   ],
   "privacy": {
     "title": "Nothing to send, nowhere to send it",
-    "lede": "Oxide does not request the INTERNET permission. That is stronger than a privacy setting: even a compromised build has no socket to open. What the release APK does declare is one runtime permission for an optional feature, plus the platform guard around the optional lock service.",
+    "lede": "Oxide does not request the INTERNET permission. That is stronger than a privacy setting: even a compromised build has no socket to open. The release APK declares one runtime permission, only for the optional contact search.",
     "manifest_caption": "The complete permission list of the release APK:",
     "manifest_output": "$ aapt dump permissions app-release.apk\npackage: dev.oxide.launcher\nuses-permission: name='android.permission.READ_CONTACTS'\npermission: dev.oxide.launcher.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION\nuses-permission: name='dev.oxide.launcher.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'\n\n# No INTERNET. No QUERY_ALL_PACKAGES. No backup.",
     "after": "The AndroidX receiver permission is synthetic: it protects the app's own dynamically registered receivers. It is not a capability you can grant to anyone else."
@@ -69,21 +65,16 @@
       "name": "READ_CONTACTS",
       "when": "Only while contact search is on",
       "why": "Reads contact display names for search. Requested at runtime; a denial leaves the feature off. Names are never stored or added to history."
-    },
-    {
-      "name": "BIND_ACCESSIBILITY_SERVICE",
-      "when": "Only if you enable the lock service",
-      "why": "The platform guard on the optional service: callers must hold it, and the service can only perform GLOBAL_ACTION_LOCK_SCREEN. No window content, one package, one action."
     }
   ],
   "screens": [
     {
       "src": "assets/screens/settings.png",
       "width": 540,
-      "height": 820,
+      "height": 550,
       "title": "Small, honest settings",
-      "body": "Every optional feature is a switch with its cost written next to it.",
-      "alt": "Settings screen with sections for search, results, and gestures."
+      "body": "The calculator is on out of the box; every other optional feature is a switch with its cost written next to it.",
+      "alt": "Settings screen with sections for search and results."
     },
     {
       "src": "assets/screens/search.png",
@@ -130,10 +121,6 @@
     {
       "q": "Why is history not backed up?",
       "a": "allowBackup is false and every data-extraction rule is excluded. Reinstalling starts from an empty history on purpose; there is no cloud copy to leak or restore."
-    },
-    {
-      "q": "What exactly does the accessibility service see?",
-      "a": "Window changes in its own package only, and nothing else. It cannot retrieve window content, and its single action is locking the screen. Leaving the setting off keeps the service out of the build's active configuration."
     },
     {
       "q": "Why a Rust core in a launcher?",
