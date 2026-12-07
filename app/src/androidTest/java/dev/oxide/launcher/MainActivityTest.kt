@@ -9,6 +9,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.SystemClock
+import android.view.View
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -33,6 +35,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.hamcrest.Matchers.allOf
 import org.hamcrest.Matchers.containsString
 import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.BeforeClass
@@ -152,6 +156,37 @@ class MainActivityTest {
                 hasData(Uri.parse(SearchUrl.apply(settings.searchUrl, Uri.encode(query)))),
             ),
         )
+    }
+
+    @Test
+    fun search_box_sits_below_the_results_and_the_best_row_is_nearest() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitForRows(scenario, minimum = 2)
+            scenario.onActivity { activity ->
+                val list = activity.findViewById<RecyclerView>(R.id.results)
+                val field = activity.findViewById<View>(R.id.search)
+                val manager = list.layoutManager as LinearLayoutManager
+                assertTrue("rows must stack upward", manager.reverseLayout)
+
+                val listLocation = IntArray(2).also(list::getLocationOnScreen)
+                val fieldLocation = IntArray(2).also(field::getLocationOnScreen)
+                assertTrue(
+                    "the search box must sit below the list",
+                    fieldLocation[1] >= listLocation[1] + list.height,
+                )
+
+                val best = checkNotNull(manager.findViewByPosition(0)) {
+                    "the best row must be laid out"
+                }
+                val bestLocation = IntArray(2).also(best::getLocationOnScreen)
+                assertEquals(
+                    "position 0 must sit against the search box",
+                    (listLocation[1] + list.height - list.paddingBottom).toDouble(),
+                    (bestLocation[1] + best.height).toDouble(),
+                    16.0,
+                )
+            }
+        }
     }
 
     private fun waitForRows(scenario: ActivityScenario<MainActivity>, minimum: Int) {

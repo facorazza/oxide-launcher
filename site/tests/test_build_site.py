@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import struct
 import tempfile
 import unittest
 from pathlib import Path
@@ -133,17 +134,13 @@ class SiteBuildTest(unittest.TestCase):
         self.assertIn(f"Sitemap: {BASE}sitemap.xml", robots)
 
     def test_preview_build_is_noindex_and_has_no_canonical(self) -> None:
-        out = build_site.build(
-            self.out,
-            repo="https://github.com/OWNER/oxide-launcher",
-            strict=False,
-        )
+        out = build_site.build(self.out, strict=False)
         page = (out / "index.html").read_text(encoding="utf-8")
         self.assertNotIn('rel="canonical"', page)
         self.assertIn('<meta name="robots" content="noindex">', page)
         self.assertFalse((out / "sitemap.xml").exists())
         self.assertIn("Disallow: /", (out / "robots.txt").read_text(encoding="utf-8"))
-        self.assertIn("OWNER", page)  # a local preview may still be a placeholder
+        self.assertNotIn("OWNER", page)
 
     def test_strict_rejects_placeholder_and_plain_http(self) -> None:
         self.assert_build_fails("OWNER placeholder", repo="https://github.com/OWNER/oxide-launcher")
@@ -210,6 +207,41 @@ class SiteBuildTest(unittest.TestCase):
         for feature in content["features"]:
             self.assertTrue(feature["title"].strip())
             self.assertTrue(feature["body"].strip())
+
+
+class IconAssetTest(unittest.TestCase):
+    """The raster icons are committed renders of site/assets/icon.svg."""
+
+    SIZES = {
+        "favicon.png": 32,
+        "icon-192.png": 192,
+        "icon-512.png": 512,
+        "apple-touch-icon.png": 180,
+    }
+
+    def png_header(self, name: str) -> tuple[int, int, int, int]:
+        data = (build_site.ASSETS / name).read_bytes()
+        self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
+        width, height = struct.unpack(">II", data[16:24])
+        bit_depth, colour_type = data[24], data[25]
+        return width, height, bit_depth, colour_type
+
+    def test_pngs_are_square_and_the_expected_size(self) -> None:
+        for name, size in self.SIZES.items():
+            with self.subTest(name=name):
+                width, height, depth, _ = self.png_header(name)
+                self.assertEqual((width, height, depth), (size, size, 8))
+
+    def test_the_apple_icon_is_opaque(self) -> None:
+        # iOS applies its own mask, so a transparent corner would show through.
+        _, _, _, colour_type = self.png_header("apple-touch-icon.png")
+        self.assertIn(colour_type, (0, 2))
+
+    def test_the_svg_is_the_108dp_adaptive_icon(self) -> None:
+        svg = (build_site.ASSETS / "icon.svg").read_text(encoding="utf-8")
+        self.assertIn('viewBox="0 0 108 108"', svg)
+        self.assertIn('fill="#1a73e8"', svg)
+        self.assertNotIn("<script", svg)
 
 
 if __name__ == "__main__":

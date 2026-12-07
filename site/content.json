@@ -1,6 +1,6 @@
 {
   "name": "Oxide Launcher",
-  "repo": "https://github.com/OWNER/oxide-launcher",
+  "repo": "https://github.com/facorazza/oxide-launcher",
   "hero": {
     "eyebrow": "Android {{min_android}}+ · GPL-3.0-or-later · no account",
     "title_before": "Fast and private",
@@ -9,8 +9,8 @@
     "note": "Signed APK · about 1 MB · no telemetry, no ads, no bundled web view",
     "image": {
       "src": "assets/screens/home.png",
-      "alt": "Oxide Launcher home screen: a search box above a list of installed apps.",
-      "caption": "The empty query is the app list, most-used first."
+      "alt": "Oxide Launcher home screen: installed apps stacked above a search box at the bottom.",
+      "caption": "The empty query is the app list, most-used first, rising from the search box."
     }
   },
   "stats": [
@@ -90,15 +90,15 @@
       "width": 540,
       "height": 300,
       "title": "Three letters are enough",
-      "body": "“chr” finds Chrome. The web row sits one line below, never in the way.",
-      "alt": "Search results for the query chr, showing Chrome and a Search the web row."
+      "body": "“chr” finds Chrome one row above the box. The web row waits at the far end of the list.",
+      "alt": "Search results for the query chr: the web row at the top and Chrome next to the search box."
     },
     {
       "src": "assets/screens/calc.png",
       "width": 540,
       "height": 300,
       "title": "A calculator in the same box",
-      "body": "Type 12*8 and the answer is already there. Tap the row to copy it.",
+      "body": "Type 12*8 and the answer sits right above the box. Tap the row to copy it.",
       "alt": "The query 12*8 with a result row reading 12*8 = 96."
     }
   ],

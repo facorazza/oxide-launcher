@@ -96,16 +96,17 @@ Updating it:
 ```sh
 # Copy in site/content.json, colours in site/theme.json, markup in
 # site/template.html, screenshots and icon in site/assets.
-python3 scripts/build-site.py --repo https://github.com/<owner>/<repo> \
-  --base-url https://<owner>.github.io/<repo>/ --strict
+python3 scripts/build-site.py \
+  --base-url https://facorazza.github.io/oxide-launcher/ --strict
 python3 -m http.server -d site/dist 8000   # preview at http://localhost:8000
 ```
 
-Without `--base-url` the build is a preview: it uses the `OWNER` placeholder
-unless `--repo` is given, writes `robots.txt` with `Disallow: /`, adds a
-`noindex` meta tag and omits the canonical link and sitemap, so a preview is
-never indexable. `--strict` rejects the placeholder, a missing or non-https base
-URL, unrendered tokens, broken local links, external images or fonts, and any
+Without `--base-url` the build is a preview: it writes `robots.txt` with
+`Disallow: /`, adds a `noindex` meta tag and omits the canonical link and
+sitemap, so a preview is never indexable. The repository URL comes from
+`site/content.json` (`facorazza/oxide-launcher`) unless `--repo` overrides it.
+`--strict` rejects a placeholder repository, a missing or non-https base URL,
+unrendered tokens, broken local links, external images or fonts, and any
 `<script>`.
 
 The generator takes the version from the top `##` heading in `CHANGELOG.md` and

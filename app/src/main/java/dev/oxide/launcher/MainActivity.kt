@@ -102,7 +102,11 @@ class MainActivity : Activity() {
         }
 
         findViewById<RecyclerView>(R.id.results).apply {
-            layoutManager = LinearLayoutManager(this@MainActivity)
+            layoutManager = LinearLayoutManager(this@MainActivity).apply {
+                // The search box is below the list, so stack rows upward and
+                // keep the best match (position 0) nearest the thumb.
+                reverseLayout = true
+            }
             adapter = this@MainActivity.adapter
             addItemDecoration(DividerItemDecoration(this@MainActivity, DividerItemDecoration.VERTICAL))
         }
@@ -159,13 +163,16 @@ class MainActivity : Activity() {
 
     /**
      * The window is edge-to-edge on targetSdk 35, so inset the content below the
-     * status bar and above the navigation bar ourselves.
+     * status bar and above the navigation bar ourselves. The search box lives at
+     * the bottom, so the keyboard inset has to lift it too: a translucent window
+     * is not resized by the IME.
      */
     private fun applySystemBarInsets() {
         val root = findViewById<View>(R.id.root)
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            view.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
             insets
         }
         ViewCompat.requestApplyInsets(root)
