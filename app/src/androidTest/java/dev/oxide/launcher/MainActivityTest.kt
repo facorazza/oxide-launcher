@@ -7,6 +7,7 @@ import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.LauncherApps
 import android.net.Uri
 import android.os.SystemClock
 import android.view.View
@@ -78,6 +79,21 @@ class MainActivityTest {
     fun apps_are_enumerated() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitForRows(scenario, minimum = 1)
+        }
+    }
+
+    @Test
+    fun the_empty_query_lists_every_launchable_app() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
+        val expected = launcherApps.profiles.sumOf { launcherApps.getActivityList(null, it).size }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitForList(scenario) { rows -> rows.size == expected }
+            scenario.onActivity { activity ->
+                val rows = (activity.findViewById<RecyclerView>(R.id.results)
+                    .adapter as SearchAdapter).currentList
+                assertTrue("the empty query is an app list", rows.all { it is SearchRow.App })
+            }
         }
     }
 

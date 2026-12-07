@@ -253,7 +253,10 @@ class MainActivity : Activity() {
         if (settings.calculatorEnabled) {
             CoreHolder.core.calculate(query)?.let { rows += SearchRow.Calc(query.trim(), it) }
         }
-        for (hit in CoreHolder.core.search(query, LIMIT)) {
+        // The empty query is the app list, so it must not be capped. A typed
+        // query only needs the best matches.
+        val limit = if (query.isBlank()) entries.size.toUInt() else LIMIT
+        for (hit in CoreHolder.core.search(query, limit)) {
             val entry = entries.firstOrNull { it.id == hit.id } ?: continue
             rows += when (entry.kind) {
                 Kind.CONTACT -> SearchRow.Contact(entry)
