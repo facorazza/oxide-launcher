@@ -71,6 +71,45 @@ fn calculate_exposes_the_calculator_to_the_shell() {
 }
 
 #[test]
+fn favourites_survive_a_restart() {
+    let dir = tempfile::tempdir().unwrap();
+    {
+        let core = Core::with_clock(dir.path(), Box::new(FixedClock(1_000))).unwrap();
+        core.set_entries(vec![app("a", "Alpha"), app("b", "Beta")]);
+        core.set_favourite("b".to_owned(), true);
+        core.flush().unwrap();
+    }
+
+    let core = Core::with_clock(dir.path(), Box::new(FixedClock(1_000))).unwrap();
+    assert_eq!(core.favourites(), ["b"]);
+}
+
+#[test]
+fn unpinning_removes_the_favourite() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = Core::with_clock(dir.path(), Box::new(FixedClock(1_000))).unwrap();
+    core.set_entries(vec![app("a", "Alpha")]);
+
+    core.set_favourite("a".to_owned(), true);
+    assert_eq!(core.favourites(), ["a"]);
+
+    core.set_favourite("a".to_owned(), false);
+    assert!(core.favourites().is_empty());
+}
+
+#[test]
+fn contacts_cannot_be_pinned() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = Core::with_clock(dir.path(), Box::new(FixedClock(1_000))).unwrap();
+    core.set_entries(vec![contact("contact/1", "Mom")]);
+
+    core.set_favourite("contact/1".to_owned(), true);
+    core.flush().unwrap();
+
+    assert!(core.favourites().is_empty());
+}
+
+#[test]
 fn contact_rows_are_never_written_to_the_store() {
     let dir = tempfile::tempdir().unwrap();
     {

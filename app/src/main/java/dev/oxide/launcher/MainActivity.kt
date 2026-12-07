@@ -3,6 +3,7 @@ package dev.oxide.launcher
 import android.Manifest
 import android.app.Activity
 import android.app.ActivityManager
+import android.app.AlertDialog
 import android.app.role.RoleManager
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -46,10 +47,13 @@ class MainActivity : Activity() {
     private lateinit var contacts: ContactsProvider
     private lateinit var adapter: SearchAdapter
     private lateinit var results: RecyclerView
+    private lateinit var favouriteAdapter: FavouriteAdapter
+    private lateinit var favourites: RecyclerView
     private lateinit var icons: IconLoader
     private lateinit var settings: Settings
     private lateinit var field: EditText
     private var entries: List<Entry> = emptyList()
+    private var favouriteIds: Set<String> = emptySet()
     private var webSearchAvailable = false
     private var initialLoadDone = false
     private var contactsLoaded = false
@@ -96,7 +100,8 @@ class MainActivity : Activity() {
         icons = IconLoader(repository, launcherIconSize())
         settings = Settings(this)
         field = findViewById(R.id.search)
-        adapter = SearchAdapter(icons, ::onRowClick)
+        adapter = SearchAdapter(icons, ::onRowClick, ::onRowLongClick)
+        favouriteAdapter = FavouriteAdapter(icons, ::launchApp, ::showFavouriteDialog)
         webSearchAvailable = WebSearch.available(this)
 
         findViewById<View>(R.id.settings).setOnClickListener {
@@ -114,6 +119,13 @@ class MainActivity : Activity() {
             addItemDecoration(DividerItemDecoration(this@MainActivity, DividerItemDecoration.VERTICAL))
             // Results change on every keystroke; animating each diff makes the
             // list lag behind the query and shifts rows mid-flight.
+            itemAnimator = null
+        }
+
+        favourites = findViewById<RecyclerView>(R.id.favourites).apply {
+            layoutManager =
+                LinearLayoutManager(this@MainActivity, RecyclerView.HORIZONTAL, false)
+            adapter = this@MainActivity.favouriteAdapter
             itemAnimator = null
         }
 
@@ -228,6 +240,7 @@ class MainActivity : Activity() {
         }
         entries = apps + people
         CoreHolder.core.setEntries(entries)
+        favouriteIds = CoreHolder.core.favourites().toSet()
         contactsLoaded = includeContacts
         syncContactObserver(includeContacts)
         refresh()
@@ -272,6 +285,11 @@ class MainActivity : Activity() {
         if (webSearchAvailable && settings.webSearchEnabled && query.isNotBlank()) {
             rows += SearchRow.WebSearch(query.trim())
         }
+        // Pinned apps are the home dock: they hold their slot above the box
+        // only while the list is the full app list, not while searching.
+        val pinned = if (query.isBlank()) favouriteEntries() else emptyList()
+        favouriteAdapter.submitList(pinned)
+        favourites.visibility = if (pinned.isEmpty()) View.GONE else View.VISIBLE
         // An app list reads top-to-bottom; ranked search results stack upward
         // so the best hit stays next to the search box and the thumb.
         val stacked = query.isNotBlank()
@@ -284,14 +302,43 @@ class MainActivity : Activity() {
         }
     }
 
+    /** The pinned apps, in the order the carousel shows them. */
+    private fun favouriteEntries(): List<Entry> =
+        entries
+            .filter { it.kind != Kind.CONTACT && it.id in favouriteIds }
+            .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
+
+    private fun onRowLongClick(row: SearchRow) {
+        if (row is SearchRow.App) showFavouriteDialog(row.entry)
+    }
+
+    /** Pin or unpin [entry]; the dialog is the only way to change the set. */
+    private fun showFavouriteDialog(entry: Entry) {
+        val pinned = entry.id in favouriteIds
+        AlertDialog.Builder(this)
+            .setTitle(entry.label)
+            .setPositiveButton(
+                if (pinned) R.string.remove_favourite else R.string.add_favourite,
+            ) { _, _ ->
+                CoreHolder.core.setFavourite(entry.id, !pinned)
+                favouriteIds = CoreHolder.core.favourites().toSet()
+                CoreHolder.flushAsync()
+                refresh()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun launchApp(entry: Entry) {
+        if (repository.launch(entry.id)) {
+            CoreHolder.core.recordLaunch(entry.id)
+            resetQuery()
+        }
+    }
+
     private fun onRowClick(row: SearchRow) {
         when (row) {
-            is SearchRow.App -> {
-                if (repository.launch(row.entry.id)) {
-                    CoreHolder.core.recordLaunch(row.entry.id)
-                    resetQuery()
-                }
-            }
+            is SearchRow.App -> launchApp(row.entry)
             is SearchRow.Calc -> {
                 getSystemService(ClipboardManager::class.java)
                     ?.setPrimaryClip(ClipData.newPlainText(getString(R.string.app_name), row.result))

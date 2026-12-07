@@ -17,6 +17,17 @@
         android:paddingTop="16dp"
         android:paddingBottom="8dp" />
 
+    <!-- Pinned apps sit directly above the search box, so the carousel is the
+         last thing between the thumb and the apps it launches. -->
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/favourites"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:clipToPadding="false"
+        android:paddingHorizontal="8dp"
+        android:paddingTop="4dp"
+        android:visibility="gone" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

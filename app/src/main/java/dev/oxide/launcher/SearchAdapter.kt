@@ -12,6 +12,7 @@ import androidx.recyclerview.widget.RecyclerView
 class SearchAdapter(
     private val iconLoader: IconLoader,
     private val onClick: (SearchRow) -> Unit,
+    private val onLongClick: (SearchRow) -> Unit,
 ) : ListAdapter<SearchRow, SearchAdapter.Holder>(Diff) {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
@@ -21,7 +22,7 @@ class SearchAdapter(
     }
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
-        holder.bind(getItem(position), iconLoader, onClick)
+        holder.bind(getItem(position), iconLoader, onClick, onLongClick)
     }
 
     class Holder(itemView: View) : RecyclerView.ViewHolder(itemView) {
@@ -29,8 +30,24 @@ class SearchAdapter(
         private val icon: ImageView = itemView.findViewById(R.id.icon)
         private val label: TextView = itemView.findViewById(R.id.label)
 
-        fun bind(row: SearchRow, iconLoader: IconLoader, onClick: (SearchRow) -> Unit) {
+        fun bind(
+            row: SearchRow,
+            iconLoader: IconLoader,
+            onClick: (SearchRow) -> Unit,
+            onLongClick: (SearchRow) -> Unit,
+        ) {
             itemView.setOnClickListener { onClick(row) }
+            // Only apps can be pinned; the other row types ignore a long press.
+            itemView.setOnLongClickListener(
+                if (row is SearchRow.App) {
+                    View.OnLongClickListener {
+                        onLongClick(row)
+                        true
+                    }
+                } else {
+                    null
+                },
+            )
             when (row) {
                 is SearchRow.App -> {
                     label.text = row.entry.label

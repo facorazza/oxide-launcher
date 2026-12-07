@@ -14,6 +14,7 @@ fn snapshot() -> Snapshot {
             kind: Kind::App,
         }],
         history: BTreeMap::new(),
+        favourites: Vec::new(),
     }
 }
 
@@ -28,6 +29,18 @@ fn round_trips_through_a_nested_path() {
     assert_eq!(loaded.version, STORE_VERSION);
     assert_eq!(loaded.entries.len(), 1);
     assert_eq!(loaded.entries[0].label, "Chrome");
+}
+
+#[test]
+fn favourites_round_trip() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("launcher.store");
+    let mut snap = snapshot();
+    snap.favourites = vec!["a".to_owned()];
+
+    save(&path, &snap).unwrap();
+
+    assert_eq!(load(&path).unwrap().favourites, ["a"]);
 }
 
 #[test]

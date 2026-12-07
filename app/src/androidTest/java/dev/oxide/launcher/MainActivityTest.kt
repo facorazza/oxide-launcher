@@ -22,6 +22,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
+import androidx.test.espresso.action.ViewActions.longClick
 import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.action.ViewActions.typeText
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
@@ -32,7 +33,10 @@ import androidx.test.espresso.intent.Intents.intending
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasData
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra
+import androidx.test.espresso.matcher.ViewMatchers.Visibility
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
+import androidx.test.espresso.matcher.ViewMatchers.withEffectiveVisibility
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -69,6 +73,9 @@ class MainActivityTest {
             .edit()
             .clear()
             .commit()
+        // Favourites live in the core store, so clear whatever a previous test
+        // or run left pinned before the activity lists them.
+        CoreHolder.core.favourites().forEach { CoreHolder.core.setFavourite(it, false) }
         Intents.init()
     }
 
@@ -247,6 +254,34 @@ class MainActivityTest {
     }
 
     @Test
+    fun an_app_can_be_pinned_to_the_carousel_and_unpinned() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitForRows(scenario, minimum = 2)
+            val label = firstAppLabel(scenario)
+
+            // Long-press the row to open the only favourite affordance.
+            onView(withText(label)).perform(longClick())
+            onView(withText(R.string.add_favourite)).perform(click())
+            waitForCarousel(scenario, count = 1)
+            onView(withId(R.id.favourites)).check(matches(isDisplayed()))
+            onView(withContentDescription(label)).check(matches(isDisplayed()))
+
+            // The carousel is a home dock, not a search header.
+            onView(withId(R.id.search)).perform(replaceText("a"))
+            onView(withId(R.id.favourites))
+                .check(matches(withEffectiveVisibility(Visibility.GONE)))
+            onView(withId(R.id.search)).perform(replaceText(""))
+            onView(withId(R.id.favourites)).check(matches(isDisplayed()))
+
+            onView(withContentDescription(label)).perform(longClick())
+            onView(withText(R.string.remove_favourite)).perform(click())
+            waitForCarousel(scenario, count = 0)
+            onView(withId(R.id.favourites))
+                .check(matches(withEffectiveVisibility(Visibility.GONE)))
+        }
+    }
+
+    @Test
     fun the_keyboard_does_not_cover_the_app_list_on_arrival() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
@@ -398,6 +433,32 @@ class MainActivityTest {
                 "row=${row?.let { "${it.top}..${it.bottom}" }}"
         }
         fail("the results never stacked onto the search box: $detail")
+    }
+
+    /** The label of the first launchable row, once the list has settled. */
+    private fun firstAppLabel(scenario: ActivityScenario<MainActivity>): String {
+        var label = ""
+        scenario.onActivity { activity ->
+            val rows = (activity.findViewById<RecyclerView>(R.id.results)
+                .adapter as SearchAdapter).currentList
+            label = rows.filterIsInstance<SearchRow.App>().first().entry.label
+        }
+        return label
+    }
+
+    /** Waits until the pinned carousel holds [count] rows. */
+    private fun waitForCarousel(scenario: ActivityScenario<MainActivity>, count: Int) {
+        val deadline = SystemClock.uptimeMillis() + 10_000
+        while (SystemClock.uptimeMillis() < deadline) {
+            var actual = -1
+            scenario.onActivity { activity ->
+                actual = activity.findViewById<RecyclerView>(R.id.favourites)
+                    .adapter?.itemCount ?: 0
+            }
+            if (actual == count) return
+            Thread.sleep(50)
+        }
+        fail("the favourite carousel did not settle at $count rows")
     }
 
     private fun waitForRows(scenario: ActivityScenario<MainActivity>, minimum: Int) {

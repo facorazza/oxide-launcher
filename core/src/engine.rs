@@ -9,6 +9,7 @@ use crate::history::{History, MAX_HISTORY_RECORDS};
 use crate::index::Index;
 use crate::search::{self, Hit};
 use crate::store::{self, Snapshot};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -57,6 +58,8 @@ impl From<std::io::Error> for CoreError {
 struct Inner {
     index: Index,
     history: History,
+    /// App ids pinned above the search box. A set, so a toggle is idempotent.
+    favourites: BTreeSet<String>,
 }
 
 /// The launcher's state: an app index plus launch history, backed by a file.
@@ -77,10 +80,15 @@ impl Core {
         let path = data_dir.as_ref().join(STORE_FILE);
         let snapshot = store::load(&path).unwrap_or_default();
         let history = snapshot.history();
+        let favourites = snapshot.favourites.into_iter().collect();
         let mut index = Index::new();
         index.set(snapshot.entries);
         Ok(Self {
-            inner: Mutex::new(Inner { index, history }),
+            inner: Mutex::new(Inner {
+                index,
+                history,
+                favourites,
+            }),
             clock,
             path,
         })
@@ -128,6 +136,28 @@ impl Core {
         self.lock().history.record(&id, now);
     }
 
+    /// Ids of the apps pinned above the search box, sorted by id.
+    pub fn favourites(&self) -> Vec<String> {
+        self.lock().favourites.iter().cloned().collect()
+    }
+
+    /// Pin or unpin an app. Contacts cannot be pinned: their ids must never
+    /// reach the store (plan.md section 4).
+    pub fn set_favourite(&self, id: String, favourite: bool) {
+        let mut inner = self.lock();
+        if favourite {
+            if inner
+                .index
+                .get(&id)
+                .is_some_and(|entry| entry.kind != Kind::Contact)
+            {
+                inner.favourites.insert(id);
+            }
+        } else {
+            inner.favourites.remove(&id);
+        }
+    }
+
     /// Write the current state to disk atomically.
     ///
     /// History is pruned first, so a long-lived install cannot grow the store
@@ -145,7 +175,8 @@ impl Core {
                 .filter(|entry| entry.kind != Kind::Contact)
                 .cloned()
                 .collect();
-            Snapshot::from_parts(entries, &inner.history)
+            let favourites = inner.favourites.iter().cloned().collect();
+            Snapshot::from_parts(entries, &inner.history, favourites)
         };
         store::save(&self.path, &snapshot).map_err(CoreError::from)
     }
