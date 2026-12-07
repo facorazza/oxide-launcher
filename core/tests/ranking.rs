@@ -68,6 +68,20 @@ fn frecency_breaks_ties_on_equal_labels() {
 }
 
 #[test]
+fn empty_query_orders_labels_without_regard_to_case() {
+    let idx = index(vec![
+        app("banana", "banana"),
+        app("apple", "Apple"),
+        app("cherry", "Cherry"),
+        app("apricot", "apricot"),
+    ]);
+    let hits = search(&idx, &History::default(), "", 10, 0);
+    let ids: Vec<_> = hits.iter().map(|h| h.id.as_str()).collect();
+    // Byte order would put `Cherry` before `apricot`; the alphabet must not.
+    assert_eq!(ids, ["apple", "apricot", "banana", "cherry"]);
+}
+
+#[test]
 fn limit_is_respected() {
     let idx = index(
         (0..20)

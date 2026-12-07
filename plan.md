@@ -163,7 +163,7 @@ impl Core {
 
 Objects are freed by the JVM GC (no `Disposable`); no manual `close()` is needed. `flush()` stays explicit for persistence.
 
-Ranking: `score = fuzzy(query, label) * (1 + ln(1 + decayed_launches))`. Empty query -> top-N by frecency. Decay: halve counts every 30 days, lazily at read time. The query is literal text (`Pattern::new(..., AtomKind::Fuzzy)`), not nucleo's CLI syntax: `!`, `^`, `$`, `'` and `\` match as typed.
+Ranking: `score = fuzzy(query, label) * (1 + ln(1 + decayed_launches))`. Empty query -> top-N by frecency, then label compared without regard to case (the raw label breaks remaining ties). Decay: halve counts every 30 days, lazily at read time. The query is literal text (`Pattern::new(..., AtomKind::Fuzzy)`), not nucleo's CLI syntax: `!`, `^`, `$`, `'` and `\` match as typed.
 
 Persistence: write temp file, `fsync`, rename, then best-effort `fsync` of the parent directory. File in app-private `filesDir`, refused above 8 MiB. History is a `BTreeMap`, so identical state serialises to identical bytes; `flush()` prunes first (records whose decayed count is zero are dropped, then a 10 000-record cap keeps the most frecency).
 

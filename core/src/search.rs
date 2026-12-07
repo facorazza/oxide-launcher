@@ -6,6 +6,7 @@ use crate::index::Index;
 use nucleo_matcher::pattern::{AtomKind, CaseMatching, Normalization, Pattern};
 use nucleo_matcher::{Config, Matcher, Utf32Str};
 use serde::{Deserialize, Serialize};
+use std::cmp::Ordering;
 
 /// Saturating normaliser for nucleo's raw (unbounded) score. Bigger raw scores
 /// approach 1.0, which keeps the frecency multiplier meaningful instead of
@@ -25,7 +26,7 @@ pub struct Hit {
 
 /// Rank `index` for `query` at time `now`.
 ///
-/// * Empty query: most-frecency first, then label, then id.
+/// * Empty query: most-frecency first, then label (case-insensitive), then id.
 /// * Otherwise: `normalize(fuzzy) * (1 + ln(1 + decayed_launches))`, descending.
 pub fn search(index: &Index, history: &History, query: &str, limit: usize, now: u64) -> Vec<Hit> {
     let query = query.trim();
@@ -65,7 +66,7 @@ pub fn search(index: &Index, history: &History, query: &str, limit: usize, now: 
     scored.sort_by(|a, b| {
         b.0.cmp(&a.0)
             .then_with(|| b.1.cmp(&a.1))
-            .then_with(|| a.2.cmp(b.2))
+            .then_with(|| label_cmp(a.2, b.2))
             .then_with(|| a.3.cmp(b.3))
     });
 
@@ -89,7 +90,7 @@ fn top_by_frecency(index: &Index, history: &History, limit: usize, now: u64) -> 
     }
     scored.sort_by(|a, b| {
         b.0.cmp(&a.0)
-            .then_with(|| a.1.cmp(b.1))
+            .then_with(|| label_cmp(a.1, b.1))
             .then_with(|| a.2.cmp(b.2))
     });
     scored
@@ -100,6 +101,34 @@ fn top_by_frecency(index: &Index, history: &History, limit: usize, now: u64) -> 
             score,
         })
         .collect()
+}
+
+/// Alphabetical label order that ignores case, so `apricot` sorts with `Apple`
+/// instead of after every uppercase name. The raw label breaks the remaining
+/// ties, keeping the order deterministic.
+fn label_cmp(a: &str, b: &str) -> Ordering {
+    let folded = if a.is_ascii() && b.is_ascii() {
+        ascii_cmp_ignore_case(a, b)
+    } else {
+        // Rare path: full Unicode case folding for labels outside ASCII.
+        a.chars()
+            .flat_map(char::to_lowercase)
+            .cmp(b.chars().flat_map(char::to_lowercase))
+    };
+    folded.then_with(|| a.cmp(b))
+}
+
+/// Case-insensitive byte order for ASCII labels, without per-character
+/// iterator overhead: the sort runs on every keystroke.
+fn ascii_cmp_ignore_case(a: &str, b: &str) -> Ordering {
+    let (a, b) = (a.as_bytes(), b.as_bytes());
+    for (x, y) in a.iter().zip(b) {
+        let (x, y) = (x.to_ascii_lowercase(), y.to_ascii_lowercase());
+        if x != y {
+            return x.cmp(&y);
+        }
+    }
+    a.len().cmp(&b.len())
 }
 
 fn normalize(raw: u32) -> f64 {
