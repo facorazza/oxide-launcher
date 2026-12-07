@@ -3,6 +3,13 @@
 # Generated Kotlin bindings. Regenerate them; never commit them.
 /core/generated/
 
+# Generated promotion site.
+/site/dist/
+
+# Python bytecode from the site generator tests.
+__pycache__/
+*.pyc
+
 # Android / Gradle
 .gradle/
 build/

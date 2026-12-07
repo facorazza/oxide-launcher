@@ -115,6 +115,18 @@ jobs:
           name: mobsfscan-report
           path: app/build/reports/mobsfscan.json
 
+  site:
+    name: promotion site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Test the generator
+        run: python3 -m unittest discover -s site/tests -v
+      # A non-strict build still rejects unrendered tokens, broken local links,
+      # external media and scripts; publishing (pages.yml) runs --strict.
+      - name: Build a preview
+        run: python3 scripts/build-site.py --repo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+
   android-test:
     name: android instrumentation (API ${{ matrix.api-level }})
     runs-on: ubuntu-latest

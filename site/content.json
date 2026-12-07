@@ -1,0 +1,147 @@
+{
+  "name": "Oxide Launcher",
+  "repo": "https://github.com/OWNER/oxide-launcher",
+  "hero": {
+    "eyebrow": "Android {{min_android}}+ · GPL-3.0-or-later · no account",
+    "title_before": "A home screen that",
+    "title_mark": "opens no sockets",
+    "lede": "Oxide is a small Android launcher built around one search box. Fuzzy app search, frecency ranking and a local calculator answer in milliseconds. History and settings stay in app-private files, and the APK does not request the INTERNET permission at all.",
+    "note": "Signed APK · about 1 MB · no telemetry, no ads, no bundled web view",
+    "image": {
+      "src": "assets/screens/home.png",
+      "alt": "Oxide Launcher home screen: a search box above a list of installed apps.",
+      "caption": "The empty query is the app list, most-used first."
+    }
+  },
+  "stats": [
+    {
+      "value": "0",
+      "label": "network permissions in the release APK"
+    },
+    {
+      "value": "5 ms",
+      "label": "per-keystroke search budget, enforced in CI"
+    },
+    {
+      "value": "{{min_android}}+",
+      "label": "minimum Android version"
+    },
+    {
+      "value": "1",
+      "label": "universal APK, no ABI splits"
+    }
+  ],
+  "features": [
+    {
+      "title": "Search that remembers",
+      "body": "Fuzzy matching over every launchable app, ranked by frecency. What you open often rises; what you stopped opening decays. The ranking runs on the device, in Rust."
+    },
+    {
+      "title": "Arithmetic inline",
+      "body": "Type an expression and the answer appears above the results. Tap it to copy. The evaluator is a small, depth-limited parser — no scripting engine, no JavaScript bridge."
+    },
+    {
+      "title": "Web search, your engine",
+      "body": "DuckDuckGo, Google, Bing, Brave Search, Startpage or your own https template. The launcher hands the query to your browser as an Intent; it never makes the request itself."
+    },
+    {
+      "title": "Work profiles kept apart",
+      "body": "Every entry carries its user handle, and app ids contain the stable user serial. Personal and work results never mix in ranking, history or the home list."
+    },
+    {
+      "title": "Contacts, only if you ask",
+      "body": "Off by default. When you turn it on, names are read in memory while you type, ranked next to apps, and dropped before anything is written to disk."
+    },
+    {
+      "title": "Double-tap to lock",
+      "body": "An optional accessibility service with exactly one job: GLOBAL_ACTION_LOCK_SCREEN. It reads no window content, listens only to its own package and is enabled in system settings, not by the app."
+    }
+  ],
+  "privacy": {
+    "title": "Nothing to send, nowhere to send it",
+    "lede": "Oxide does not request the INTERNET permission. That is stronger than a privacy setting: even a compromised build has no socket to open. What the release APK does declare is one runtime permission for an optional feature, plus the platform guard around the optional lock service.",
+    "manifest_caption": "The complete permission list of the release APK:",
+    "manifest_output": "$ aapt dump permissions app-release.apk\npackage: dev.oxide.launcher\nuses-permission: name='android.permission.READ_CONTACTS'\npermission: dev.oxide.launcher.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION\nuses-permission: name='dev.oxide.launcher.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'\n\n# No INTERNET. No QUERY_ALL_PACKAGES. No backup.",
+    "after": "The AndroidX receiver permission is synthetic: it protects the app's own dynamically registered receivers. It is not a capability you can grant to anyone else."
+  },
+  "permissions": [
+    {
+      "name": "READ_CONTACTS",
+      "when": "Only while contact search is on",
+      "why": "Reads contact display names for search. Requested at runtime; a denial leaves the feature off. Names are never stored or added to history."
+    },
+    {
+      "name": "BIND_ACCESSIBILITY_SERVICE",
+      "when": "Only if you enable the lock service",
+      "why": "The platform guard on the optional service: callers must hold it, and the service can only perform GLOBAL_ACTION_LOCK_SCREEN. No window content, one package, one action."
+    }
+  ],
+  "screens": [
+    {
+      "src": "assets/screens/settings.png",
+      "width": 540,
+      "height": 820,
+      "title": "Small, honest settings",
+      "body": "Every optional feature is a switch with its cost written next to it.",
+      "alt": "Settings screen with sections for search, results, and gestures."
+    },
+    {
+      "src": "assets/screens/search.png",
+      "width": 540,
+      "height": 300,
+      "title": "Three letters are enough",
+      "body": "“chr” finds Chrome. The web row sits one line below, never in the way.",
+      "alt": "Search results for the query chr, showing Chrome and a Search the web row."
+    },
+    {
+      "src": "assets/screens/calc.png",
+      "width": 540,
+      "height": 300,
+      "title": "A calculator in the same box",
+      "body": "Type 12*8 and the answer is already there. Tap the row to copy it.",
+      "alt": "The query 12*8 with a result row reading 12*8 = 96."
+    }
+  ],
+  "install": {
+    "title": "Install it in a minute",
+    "lede": "One APK, signed with an offline key. No store account, no update service, no analytics SDK waiting to be enabled.",
+    "steps": [
+      {
+        "title": "Download the signed APK",
+        "body": "Grab the latest release. It is a single universal build for arm64 devices, not a bundle."
+      },
+      {
+        "title": "Check what you got",
+        "body": "The release publishes a SHA-256 file and a detached PGP signature. Verify both before installing.",
+        "code": "sha256sum -c app-release.apk.sha256\ngpg --verify app-release.apk.asc \\\n    app-release.apk"
+      },
+      {
+        "title": "Make it your home screen",
+        "body": "Install the APK, then pick Oxide when Android asks which home app to use — or set it later under Settings → Apps → Default apps. Android {{min_android}} or newer."
+      }
+    ],
+    "note": "Prefer to build it yourself? ./ci.sh runs the same checks as CI, and docs/release.md in the repository is the release checklist. F-Droid metadata is present; there is no F-Droid listing yet."
+  },
+  "faq": [
+    {
+      "q": "Does web search count as network access?",
+      "a": "No. The launcher resolves your query to a URL and fires an ACTION_WEB_SEARCH Intent, falling back to ACTION_VIEW. Your browser performs the request, under its own permissions and its own privacy settings."
+    },
+    {
+      "q": "Why is history not backed up?",
+      "a": "allowBackup is false and every data-extraction rule is excluded. Reinstalling starts from an empty history on purpose; there is no cloud copy to leak or restore."
+    },
+    {
+      "q": "What exactly does the accessibility service see?",
+      "a": "Window changes in its own package only, and nothing else. It cannot retrieve window content, and its single action is locking the screen. Leaving the setting off keeps the service out of the build's active configuration."
+    },
+    {
+      "q": "Why a Rust core in a launcher?",
+      "a": "Ranking, history decay, persistence and the calculator live in launcher_core. They are tested on the host, fuzzed, and shipped as one small .so; the Kotlin shell only enumerates, renders and launches."
+    },
+    {
+      "q": "Which devices are supported?",
+      "a": "Android {{min_android}} (API {{min_sdk}}) and newer, on arm64. The release APK is universal rather than split by ABI, and the instrumentation matrix runs on the minimum and newest stable API levels."
+    }
+  ]
+}

@@ -79,3 +79,39 @@ Builds:
 
 F-Droid can reproduce the APK from the tag because CI already compares two
 clean builds byte-for-byte; the signing key stays offline.
+
+## 6. Promotion site
+
+The site in `site/` is generated, and only the generated `site/dist` is
+published. One-time setup in the repository:
+
+- Settings → Pages → Build and deployment → Source: **GitHub Actions**. No
+  branch folder is needed; `.github/workflows/pages.yml` uploads the artifact.
+- Optional: set a custom domain there. `actions/configure-pages` passes the
+  resulting base URL to the generator, so the canonical link, Open Graph image
+  and sitemap follow it automatically.
+
+Updating it:
+
+```sh
+# Copy in site/content.json, colours in site/theme.json, markup in
+# site/template.html, screenshots and icon in site/assets.
+python3 scripts/build-site.py --repo https://github.com/<owner>/<repo> \
+  --base-url https://<owner>.github.io/<repo>/ --strict
+python3 -m http.server -d site/dist 8000   # preview at http://localhost:8000
+```
+
+Without `--base-url` the build is a preview: it uses the `OWNER` placeholder
+unless `--repo` is given, writes `robots.txt` with `Disallow: /`, adds a
+`noindex` meta tag and omits the canonical link and sitemap, so a preview is
+never indexable. `--strict` rejects the placeholder, a missing or non-https base
+URL, unrendered tokens, broken local links, external images or fonts, and any
+`<script>`.
+
+The generator takes the version from the top `##` heading in `CHANGELOG.md` and
+the minimum API level from `app/build.gradle.kts`, then fills the version,
+Android name and API level into the copy, footer and install note. A new API
+level without an entry in the generator's `ANDROID_NAMES` fails the build
+instead of rendering a wrong Android name. Pushing to `main` rebuilds and
+deploys the site after its tests pass; run `./ci.sh` if you changed the
+template.

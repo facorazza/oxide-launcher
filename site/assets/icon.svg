@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" role="img" aria-label="Oxide Launcher icon">
+  <!-- Same geometry as app/src/main/res/drawable/ic_launcher_foreground.xml,
+       on the adaptive icon's background colour (#1A73E8), masked like a
+       launcher would mask it. -->
+  <rect width="108" height="108" rx="24" fill="#1a73e8"/>
+  <path fill="#ffffff" d="M31,33a17,17 0 1,1 0,34a17,17 0 1,1 0,-34zM31,40a10,10 0 1,0 0,20a10,10 0 1,0 0,-20z"/>
+  <path fill="#ffffff" d="M44,52h6a3,3 0 0,1 3,3v16a3,3 0 0,1 -3,3h-6a3,3 0 0,1 -3,-3v-16a3,3 0 0,1 3,-3z"/>
+</svg>

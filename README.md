@@ -61,6 +61,25 @@ Run Gradle from the repository root: it invokes `cargo ndk` and the Kotlin
 bindings generator itself. Generated bindings and build output are never
 committed. Releasing (offline signing, F-Droid) is covered in `docs/release.md`.
 
+## Website
+
+The promotion site is generated from `site/`, not hand-written:
+
+```sh
+python3 scripts/build-site.py              # -> site/dist (noindex preview)
+python3 -m unittest discover -s site/tests
+```
+
+`site/content.json` holds the copy, `site/theme.json` the Golden Hour palette,
+`site/template.html` the markup and `site/assets` the screenshots and icon. Copy
+may use `{{version}}`, `{{min_sdk}}` and `{{min_android}}`; the generator fills
+them from `CHANGELOG.md` and `app/build.gradle.kts`. The generator inlines the
+CSS and rejects scripts, webfonts, external requests and broken links;
+`--strict` also refuses a placeholder repository URL or an http base URL.
+`.github/workflows/pages.yml` builds in that mode and deploys the result to
+GitHub Pages. The published page has no scripts and no analytics, matching the
+app's approach.
+
 ## Status
 
 Milestones M0-M7 are implemented: core search and history, the Android shell,

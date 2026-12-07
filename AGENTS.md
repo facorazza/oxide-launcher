@@ -18,7 +18,8 @@ core/        Rust crate `launcher_core` — the core, host-testable
 bindgen/     Rust binary that generates the Kotlin bindings (JNI backend)
 fuzz/        cargo-fuzz targets (search, calc, store); own workspace
 app/         Android shell in Kotlin (HOME activity, LauncherApps, web search)
-scripts/     apk-audit, security-scan, bench-budget, sign-release
+site/        generated promotion site (content, theme, template, assets, tests)
+scripts/     apk-audit, security-scan, bench-budget, sign-release, build-site
 docs/        release.md
 fastlane/    F-Droid title, descriptions and changelogs
 ```
@@ -28,9 +29,10 @@ fastlane/    F-Droid title, descriptions and changelogs
 `./ci.sh` is the one entry point; it runs exactly what CI runs.
 
 - `./ci.sh` — fmt check, clippy `-D warnings`, `cargo test`, `cargo audit`,
-  `cargo deny`, the search budget, Android lint + JVM unit tests +
-  instrumentation compile + release APK, the APK permission/component audit and
-  the mobsfscan pass when installed. Run it before you finish a change.
+  `cargo deny`, the search budget, the site generator tests and build, Android
+  lint + JVM unit tests + instrumentation compile + release APK, the APK
+  permission/component audit and the mobsfscan pass when installed. Run it
+  before you finish a change.
 - `python3 scripts/apk-audit.py app/build/outputs/apk/release/app-release-unsigned.apk`
   — check the release APK's permissions, components, flags and size
 - `python3 scripts/security-scan.py` — independent mobsfscan pass over the
@@ -43,6 +45,11 @@ fastlane/    F-Droid title, descriptions and changelogs
 - `cargo deny check` — licences, duplicate/wildcard requirements, sources
 - `cargo bench --bench search` — search latency on a generated 10k catalogue
 - `python3 scripts/bench-budget.py` — run it and fail if any case exceeds 5 ms
+  (also part of `./ci.sh`)
+- `python3 scripts/build-site.py` — generate the promotion site into
+  `site/dist/` (ignored); no dependencies beyond Python 3. Add
+  `--strict --repo <url> --base-url <https-url>` for a publishable build
+- `python3 -m unittest discover -s site/tests` — the site generator's tests
   (also part of `./ci.sh`)
 - `cargo +nightly fuzz run search` (and `calc`, `store`) — fuzz a target; the
   nightly workflow runs each one for 60 seconds
@@ -65,6 +72,11 @@ wrapper properties, and the CI env; bump them in their own commits.
 - Keep the core free of Android dependencies. If something needs a `Context`,
   it belongs in the shell, not in `core/`.
 - Never commit generated bindings (`core/generated/`) or build output.
+- The promotion site is generated, not hand-edited: change `site/content.json`,
+  `site/theme.json`, `site/template.html` or `site/assets` and rebuild. Keep the
+  output free of scripts, webfonts and external requests, and publish only
+  through `.github/workflows/pages.yml`, which builds with `--strict` and so
+  refuses a placeholder repository or a non-https base URL.
 - Every behaviour change lands with a test in the same change.
 - Tests must be deterministic: the core takes a `Clock`, and core logic never
   calls `SystemTime::now()` directly. Inject `FixedClock` in tests.

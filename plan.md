@@ -233,7 +233,8 @@ Implemented today (`.github/workflows/ci.yml`):
 - Instrumentation: a separate CI job boots an API 33 and an API 36 `google_apis` x86_64 emulator and runs `:app:connectedDebugAndroidTest` on each; the tests grant `ROLE_HOME` through the shell and wake the device themselves.
 - Independent static scan: `scripts/security-scan.py` runs `mobsfscan` (with `semgrep`) over the Kotlin/Rust sources and the merged release manifest, fails on ERROR/WARNING findings, prints every finding and uploads the JSON report. It runs after the release build in the Android job; `ci.sh` runs it when `mobsfscan` is on PATH.
 - Dependency verification: `gradle/verification-metadata.xml` pins the SHA-256 of every Maven artifact and its metadata; an unknown or modified artifact fails any Gradle task.
-- `./ci.sh` runs the same Rust and Android checks locally (including `cargo audit`, `cargo deny`, the APK audit, the search budget and the bindings diff), and is the command agents run before finishing.
+- Promotion site: `site/` holds the copy, palette, markup and screenshots; `scripts/build-site.py` renders them into a self-contained `site/dist` (inlined CSS, local assets, no scripts, webfonts or external requests) and fails on unrendered tokens, broken links or placeholder URLs. `site/tests` covers the renderer, WCAG contrast of the palette, output invariants and the version/minSdk wiring. `.github/workflows/pages.yml` builds with `--strict` (real repository URL, https base URL) and deploys to GitHub Pages; local builds are `noindex`.
+- `./ci.sh` runs the same Rust and Android checks locally (including `cargo audit`, `cargo deny`, the APK audit, the search budget and the bindings diff), plus the site generator tests and build, and is the command agents run before finishing.
 
 Deferred (not in the definition of done):
 

@@ -1,0 +1,24 @@
+{
+  "name": "Golden Hour",
+  "colors": {
+    "paper": "#faf1e2",
+    "paper-raised": "#fdf8ee",
+    "paper-sunken": "#f4e8d3",
+    "beige": "#d4b896",
+    "mustard": "#f4a900",
+    "terracotta": "#c1666b",
+    "terracotta-ink": "#964449",
+    "ink": "#4a403a",
+    "ink-strong": "#2f2823",
+    "ink-soft": "#6b5a4e",
+    "chocolate": "#2b2420",
+    "chocolate-raised": "#352c26",
+    "cream": "#f7ead3",
+    "code-bg": "#211b17",
+    "brand-blue": "#1a73e8"
+  },
+  "fonts": {
+    "sans": "FreeSans, DejaVu Sans, Liberation Sans, system-ui, sans-serif",
+    "mono": "DejaVu Sans Mono, Liberation Mono, ui-monospace, monospace"
+  }
+}
