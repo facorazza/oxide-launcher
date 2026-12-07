@@ -25,6 +25,7 @@ import android.widget.EditText
 import android.widget.Toast
 import android.window.OnBackInvokedDispatcher
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.DividerItemDecoration
@@ -87,6 +88,9 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Target SDK 35 only enforces edge-to-edge on Android 15+. Ask for it
+        // explicitly so the manual inset handling below is correct on 13/14 too.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_main)
 
         repository = AppRepository(this)
@@ -126,7 +130,14 @@ class MainActivity : Activity() {
         applySystemBarInsets()
         registerDoubleTapLock()
         // A launcher must be typeable on arrival, without a tap on the box.
-        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+        // The window stays edge-to-edge and the IME inset lifts the search box,
+        // so do not let the system resize or pan it. setSoftInputMode replaces
+        // the whole mode, so keep this explicit and mirror adjustNothing in the
+        // manifest.
+        window.setSoftInputMode(
+            WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or
+                WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING,
+        )
         field.requestFocus()
 
         // Fresh start only, so rotating does not re-prompt for the HOME role.
@@ -164,8 +175,8 @@ class MainActivity : Activity() {
     /**
      * The window is edge-to-edge on targetSdk 35, so inset the content below the
      * status bar and above the navigation bar ourselves. The search box lives at
-     * the bottom, so the keyboard inset has to lift it too: a translucent window
-     * is not resized by the IME.
+     * the bottom, so the keyboard inset has to lift it too: the window is not
+     * resized by the IME (adjustNothing), so the inset is the only mechanism.
      */
     private fun applySystemBarInsets() {
         val root = findViewById<View>(R.id.root)

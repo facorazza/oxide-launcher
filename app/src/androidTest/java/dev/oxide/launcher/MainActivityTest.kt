@@ -10,6 +10,9 @@ import android.content.Intent
 import android.net.Uri
 import android.os.SystemClock
 import android.view.View
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
@@ -159,9 +162,77 @@ class MainActivityTest {
     }
 
     @Test
+    fun content_is_edge_to_edge_and_the_bars_are_inset_once() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitForRows(scenario, minimum = 1)
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            scenario.onActivity { activity ->
+                val root = activity.findViewById<View>(R.id.root)
+                val bars = checkNotNull(ViewCompat.getRootWindowInsets(root)) {
+                    "the activity must have window insets"
+                }.getInsets(WindowInsetsCompat.Type.systemBars())
+                val location = IntArray(2).also(root::getLocationOnScreen)
+
+                // If the decor already fits the bars, the root starts below the
+                // status bar and the manual inset would be applied twice.
+                assertEquals("the content must span the screen", 0, location[1])
+                assertEquals("the status bar inset must be applied once", bars.top, root.paddingTop)
+            }
+        }
+    }
+
+    @Test
+    fun the_ime_inset_lifts_the_bottom_of_the_content() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val root = activity.findViewById<View>(R.id.root)
+                val bars = Insets.of(0, 40, 0, 30)
+                val keyboard = WindowInsetsCompat.Builder()
+                    .setInsets(WindowInsetsCompat.Type.systemBars(), bars)
+                    .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, 200))
+                    .setVisible(WindowInsetsCompat.Type.systemBars(), true)
+                    .setVisible(WindowInsetsCompat.Type.ime(), true)
+                    .build()
+                ViewCompat.dispatchApplyWindowInsets(root, keyboard)
+                assertEquals("the keyboard must win over the navigation bar", 200, root.paddingBottom)
+                assertEquals("the top inset must survive the keyboard", 40, root.paddingTop)
+
+                val hiddenKeyboard = WindowInsetsCompat.Builder()
+                    .setInsets(WindowInsetsCompat.Type.systemBars(), bars)
+                    .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, 0))
+                    .setVisible(WindowInsetsCompat.Type.systemBars(), true)
+                    .setVisible(WindowInsetsCompat.Type.ime(), false)
+                    .build()
+                ViewCompat.dispatchApplyWindowInsets(root, hiddenKeyboard)
+                assertEquals("the navigation bar inset returns", 30, root.paddingBottom)
+            }
+        }
+    }
+
+    @Test
+    fun the_calculator_is_nearest_and_the_web_row_is_farthest() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            onView(withId(R.id.search)).perform(replaceText("2*(3+4)"))
+            waitForRows(scenario, minimum = 2)
+            waitForList(scenario) { rows ->
+                rows.firstOrNull() is SearchRow.Calc && rows.lastOrNull() is SearchRow.WebSearch
+            }
+            scenario.onActivity { activity ->
+                val rows = (activity.findViewById<RecyclerView>(R.id.results)
+                    .adapter as SearchAdapter).currentList
+                val calc = rows.first() as SearchRow.Calc
+                assertEquals("2*(3+4)", calc.query)
+                assertEquals("14", calc.result)
+                assertTrue("the web row must be last", rows.last() is SearchRow.WebSearch)
+            }
+        }
+    }
+
+    @Test
     fun search_box_sits_below_the_results_and_the_best_row_is_nearest() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitForRows(scenario, minimum = 2)
+            waitForLaidOutRow(scenario)
             scenario.onActivity { activity ->
                 val list = activity.findViewById<RecyclerView>(R.id.results)
                 val field = activity.findViewById<View>(R.id.search)
@@ -187,6 +258,40 @@ class MainActivityTest {
                 )
             }
         }
+    }
+
+    /** Waits until the adapter has settled on the expected order. */
+    private fun waitForList(
+        scenario: ActivityScenario<MainActivity>,
+        predicate: (List<SearchRow>) -> Boolean,
+    ) {
+        val deadline = SystemClock.uptimeMillis() + 10_000
+        while (SystemClock.uptimeMillis() < deadline) {
+            var rows: List<SearchRow> = emptyList()
+            scenario.onActivity { activity ->
+                rows = (activity.findViewById<RecyclerView>(R.id.results)
+                    .adapter as SearchAdapter).currentList
+            }
+            if (predicate(rows)) return
+            Thread.sleep(100)
+        }
+        fail("the result list did not reach the expected order")
+    }
+
+    /** Waits for the adapter count, then for the row to be laid out. */
+    private fun waitForLaidOutRow(scenario: ActivityScenario<MainActivity>, position: Int = 0) {
+        val deadline = SystemClock.uptimeMillis() + 10_000
+        while (SystemClock.uptimeMillis() < deadline) {
+            var laidOut = false
+            scenario.onActivity { activity ->
+                val list = activity.findViewById<RecyclerView>(R.id.results)
+                laidOut = (list.layoutManager as LinearLayoutManager)
+                    .findViewByPosition(position) != null
+            }
+            if (laidOut) return
+            Thread.sleep(50)
+        }
+        fail("row $position was not laid out")
     }
 
     private fun waitForRows(scenario: ActivityScenario<MainActivity>, minimum: Int) {

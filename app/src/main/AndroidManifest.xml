@@ -39,7 +39,7 @@
             android:launchMode="singleTask"
             android:stateNotNeeded="true"
             android:theme="@style/Theme.Launcher"
-            android:windowSoftInputMode="adjustResize">
+            android:windowSoftInputMode="adjustNothing">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.HOME" />

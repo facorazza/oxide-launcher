@@ -1,6 +1,7 @@
 package dev.oxide.launcher
 
 import android.content.Context
+import android.view.View
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso.onData
@@ -17,6 +18,7 @@ import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.hamcrest.Matchers.anything
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -48,6 +50,20 @@ class SettingsActivityTest {
             onView(withText(R.string.settings_section_search)).check(matches(isDisplayed()))
             onView(withText(R.string.settings_section_results)).check(matches(isDisplayed()))
             onView(withText(R.string.settings_section_gestures)).check(matches(isDisplayed()))
+        }
+    }
+
+    @Test
+    fun the_content_draws_edge_to_edge_and_insets_itself_once() {
+        ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
+            onView(withText(R.string.settings)).check(matches(isDisplayed()))
+            scenario.onActivity { activity ->
+                val scroll = activity.findViewById<View>(R.id.settings_scroll)
+                val location = IntArray(2).also(scroll::getLocationOnScreen)
+
+                assertEquals("the content must span the screen", 0, location[1])
+                assertTrue("the status bar inset must be applied", scroll.paddingTop > 0)
+            }
         }
     }
 

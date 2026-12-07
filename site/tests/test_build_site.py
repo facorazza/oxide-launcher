@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import math
+import re
 import struct
 import tempfile
 import unittest
@@ -218,6 +220,14 @@ class IconAssetTest(unittest.TestCase):
         "icon-512.png": 512,
         "apple-touch-icon.png": 180,
     }
+    RING = (
+        "M54,36a18,18 0 1,0 0,36a18,18 0 1,0 0,-36z"
+        "M54,43a11,11 0 1,1 0,22a11,11 0 1,1 0,-22z"
+    )
+    HANDLE = (
+        "M67.082,62.132L76.261,71.311A3.5,3.5 0 0,1 71.311,76.261"
+        "L62.132,67.082A3.5,3.5 0 0,1 67.082,62.132Z"
+    )
 
     def png_header(self, name: str) -> tuple[int, int, int, int]:
         data = (build_site.ASSETS / name).read_bytes()
@@ -242,6 +252,24 @@ class IconAssetTest(unittest.TestCase):
         self.assertIn('viewBox="0 0 108 108"', svg)
         self.assertIn('fill="#1a73e8"', svg)
         self.assertNotIn("<script", svg)
+
+    def test_the_site_and_app_icons_share_the_glyph(self) -> None:
+        app = (
+            ROOT / "app" / "src" / "main" / "res" / "drawable" / "ic_launcher_foreground.xml"
+        ).read_text(encoding="utf-8")
+        svg = (build_site.ASSETS / "icon.svg").read_text(encoding="utf-8")
+        for path in (self.RING, self.HANDLE):
+            with self.subTest(path=path[:16]):
+                self.assertIn(path, app)
+                self.assertIn(path, svg)
+
+    def test_the_handle_fits_the_66dp_safe_zone(self) -> None:
+        # The handle's end cap is the furthest point from the lens centre.
+        end = re.search(r"L([0-9.]+),([0-9.]+)A", self.HANDLE)
+        radius = re.search(r"A([0-9.]+)", self.HANDLE)
+        assert end and radius
+        distance = math.hypot(float(end.group(1)) - 54, float(end.group(2)) - 54)
+        self.assertLess(distance + float(radius.group(1)), 33.0)
 
 
 if __name__ == "__main__":
