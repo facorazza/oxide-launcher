@@ -250,8 +250,17 @@ class IconAssetTest(unittest.TestCase):
     def test_the_svg_is_the_108dp_adaptive_icon(self) -> None:
         svg = (build_site.ASSETS / "icon.svg").read_text(encoding="utf-8")
         self.assertIn('viewBox="0 0 108 108"', svg)
-        self.assertIn('fill="#1a73e8"', svg)
+        self.assertIn('fill="#b7410e"', svg)
         self.assertNotIn("<script", svg)
+
+    def test_the_svg_background_matches_the_app_adaptive_icon(self) -> None:
+        svg = (build_site.ASSETS / "icon.svg").read_text(encoding="utf-8")
+        colours = (
+            ROOT / "app" / "src" / "main" / "res" / "values" / "colors.xml"
+        ).read_text(encoding="utf-8")
+        match = re.search(r'name="ic_launcher_background">(#[0-9A-Fa-f]{6})<', colours)
+        assert match
+        self.assertIn(f'fill="{match.group(1).lower()}"', svg)
 
     def test_the_site_and_app_icons_share_the_glyph(self) -> None:
         app = (

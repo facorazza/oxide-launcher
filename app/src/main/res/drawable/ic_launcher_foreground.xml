@@ -3,9 +3,10 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- A magnifier: the launcher is a search box first. The lens is centred
-         and the 45-degree handle stays inside the 66dp safe zone, so no
-         launcher mask clips the glyph. -->
+    <!-- The mark doubles as O + bond: oxygen's O, with the 45-degree bond
+         for the oxide, and as the lens + handle of a search box. The O is
+         centred and the bond stays inside the 66dp safe zone, so no launcher
+         mask clips the glyph. -->
     <path
         android:fillColor="#FFFFFF"
         android:fillType="evenOdd"
