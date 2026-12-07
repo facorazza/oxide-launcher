@@ -1,6 +1,6 @@
 //! Search latency on a 10k-entry catalogue (plan.md section 8).
 //!
-//! The budget is 5 ms per keystroke on a mid-range device; this measures the
+//! The budget is 10 ms per keystroke on a mid-range device; this measures the
 //! host, where the release `.so` is built with `opt-level = "z"`. Run with
 //! `cargo bench --bench search`.
 

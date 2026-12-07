@@ -16,13 +16,16 @@ import android.os.Handler
 import android.os.Looper
 import android.os.UserHandle
 import android.provider.ContactsContract
+import android.util.TypedValue
 import android.view.DragEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
+import android.widget.TextView
 import android.widget.Toast
 import android.window.OnBackInvokedDispatcher
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -36,6 +39,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import uniffi.launcher_core.Entry
 import uniffi.launcher_core.Kind
 
@@ -54,6 +60,7 @@ class MainActivity : Activity() {
     private lateinit var icons: IconLoader
     private lateinit var settings: Settings
     private lateinit var field: EditText
+    private lateinit var clock: TextView
     private var entries: List<Entry> = emptyList()
     private var entriesById: Map<String, Entry> = emptyMap()
     private var favouriteIds: List<String> = emptyList()
@@ -67,6 +74,14 @@ class MainActivity : Activity() {
 
     private val reloadHandler = Handler(Looper.getMainLooper())
     private val reload = Runnable { scope.launch { loadApps() } }
+
+    private val clockHandler = Handler(Looper.getMainLooper())
+    private val clockTick = object : Runnable {
+        override fun run() {
+            updateClock()
+            clockHandler.postDelayed(this, CLOCK_TICK_MS)
+        }
+    }
 
     /** Contact edits, inserts and deletes; debounced like the app callbacks. */
     private val contactObserver = object : ContentObserver(reloadHandler) {
@@ -106,6 +121,7 @@ class MainActivity : Activity() {
         icons = IconLoader(repository, launcherIconSize())
         settings = Settings(this)
         field = findViewById(R.id.search)
+        clock = findViewById(R.id.clock)
         adapter = SearchAdapter(icons, ::onRowClick, ::onRowLongClick)
         favouriteAdapter = FavouriteAdapter(icons, ::launchApp, ::startFavouriteDrag)
         favouriteHint = findViewById(R.id.favourite_hint)
@@ -161,6 +177,7 @@ class MainActivity : Activity() {
                 WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING,
         )
         field.requestFocus()
+        clockHandler.post(clockTick)
 
         // Fresh start only, so rotating does not re-prompt for the HOME role.
         if (savedInstanceState == null) requestHomeRole()
@@ -277,26 +294,28 @@ class MainActivity : Activity() {
 
     private fun refresh() {
         val query = field.text.toString()
-        val rows = ArrayList<SearchRow>(entries.size + 2)
-        if (settings.calculatorEnabled) {
-            CoreHolder.core.calculate(query)?.let { rows += SearchRow.Calc(query.trim(), it) }
-        }
-        // The empty query is the app list, so it must not be capped. A typed
-        // query only needs the best matches.
-        val limit = if (query.isBlank()) entries.size.toUInt() else LIMIT
-        for (hit in CoreHolder.core.search(query, limit)) {
-            val entry = entries.firstOrNull { it.id == hit.id } ?: continue
-            rows += when (entry.kind) {
-                Kind.CONTACT -> SearchRow.Contact(entry)
-                else -> SearchRow.App(entry)
+        val searching = query.isNotBlank()
+        val rows = ArrayList<SearchRow>(if (searching) LIMIT.toInt() + 2 else 0)
+        if (searching) {
+            if (settings.calculatorEnabled) {
+                CoreHolder.core.calculate(query)?.let { rows += SearchRow.Calc(query.trim(), it) }
+            }
+            // Typing is the only way to browse the app list.
+            for (hit in CoreHolder.core.search(query, LIMIT)) {
+                val entry = entries.firstOrNull { it.id == hit.id } ?: continue
+                rows += when (entry.kind) {
+                    Kind.CONTACT -> SearchRow.Contact(entry)
+                    else -> SearchRow.App(entry)
+                }
+            }
+            if (webSearchAvailable && settings.webSearchEnabled) {
+                rows += SearchRow.WebSearch(query.trim())
             }
         }
-        if (webSearchAvailable && settings.webSearchEnabled && query.isNotBlank()) {
-            rows += SearchRow.WebSearch(query.trim())
-        }
+        updateClock()
         // Pinned apps are a home dock: hidden while searching unless the
         // setting keeps them within reach of the thumb.
-        val showPins = query.isBlank() || settings.showFavouritesWhileSearching
+        val showPins = !searching || settings.showFavouritesWhileSearching
         val pinned = if (showPins) favouriteEntries() else emptyList()
         favouriteAdapter.submit(pinned)
         favourites.visibility = if (pinned.isEmpty()) View.GONE else View.VISIBLE
@@ -304,15 +323,41 @@ class MainActivity : Activity() {
         // right-handed carousel starts at the right and fills leftwards.
         (favourites.layoutManager as LinearLayoutManager).reverseLayout =
             settings.rightHanded
-        // An app list reads top-to-bottom; ranked search results stack upward
-        // so the best hit stays next to the search box and the thumb.
-        val stacked = query.isNotBlank()
+        // Ranked results stack upward so the best hit stays next to the thumb.
+        val stacked = searching
         val manager = results.layoutManager as LinearLayoutManager
         val flipped = manager.reverseLayout != stacked
         manager.reverseLayout = stacked
         // Scroll after the diff is committed, or the old list's position wins.
         adapter.submitList(rows) {
             if (flipped) results.scrollToPosition(0)
+        }
+    }
+
+    private fun updateClock() {
+        val show = settings.clockEnabled && field.text.isBlank()
+        clock.visibility = if (show) View.VISIBLE else View.GONE
+        if (!show) return
+        clock.setTextSize(TypedValue.COMPLEX_UNIT_SP, settings.clockTextSize.sp.toFloat())
+        clock.setTextColor(ContextCompat.getColor(this, settings.clockColour.colorRes))
+
+        val now = LocalDateTime.now()
+        val time = DateTimeFormatter.ofPattern(
+            when {
+                settings.clock24Hour && settings.clockShowSeconds -> "HH:mm:ss"
+                settings.clock24Hour -> "HH:mm"
+                settings.clockShowSeconds -> "h:mm:ss a"
+                else -> "h:mm a"
+            },
+            Locale.getDefault(),
+        ).format(now)
+        clock.text = if (settings.clockShowDate) {
+            val date = DateTimeFormatter
+                .ofPattern(settings.clockDateStyle.pattern, Locale.getDefault())
+                .format(now)
+            "$time\n$date"
+        } else {
+            time
         }
     }
 
@@ -326,7 +371,7 @@ class MainActivity : Activity() {
         val pinned = favouriteIds
             .mapNotNull { entriesById[it] }
             .filter { it.kind != Kind.CONTACT }
-        if (!settings.favouritesByUsage) return pinned
+        if (pinned.isEmpty() || !settings.favouritesByUsage) return pinned
         val pinnedIds = pinned.mapTo(HashSet()) { it.id }
         return CoreHolder.core.search("", entries.size.toUInt())
             .mapNotNull { hit -> entriesById[hit.id] }
@@ -478,6 +523,7 @@ class MainActivity : Activity() {
         repository.stopObserving(appsCallback)
         syncContactObserver(false)
         reloadHandler.removeCallbacks(reload)
+        clockHandler.removeCallbacks(clockTick)
         icons.close()
         scope.cancel()
         super.onDestroy()
@@ -490,5 +536,6 @@ class MainActivity : Activity() {
         const val FAVOURITE_DRAG_LABEL = "favourite"
         const val FAVOURITE_DRAG_MIME = "application/vnd.oxide.favourite"
         const val DRAG_SLOP_DP = 24
+        const val CLOCK_TICK_MS = 1_000L
     }
 }

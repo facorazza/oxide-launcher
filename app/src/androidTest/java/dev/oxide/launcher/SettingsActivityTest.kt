@@ -52,6 +52,7 @@ class SettingsActivityTest {
             onView(withText(R.string.settings_section_search)).check(matches(isDisplayed()))
             onView(withText(R.string.settings_section_results)).check(matches(isDisplayed()))
             onView(withText(R.string.settings_section_favourites)).check(matches(isDisplayed()))
+            onView(withText(R.string.settings_section_clock)).check(matches(isDisplayed()))
         }
     }
 
@@ -91,6 +92,73 @@ class SettingsActivityTest {
         }
 
         assertTrue(Settings(context).showFavouritesWhileSearching)
+    }
+
+    @Test
+    fun clock_options_are_stored() {
+        ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                assertTrue(
+                    "the clock is on by default",
+                    activity.findViewById<Switch>(R.id.clock_enabled).isChecked,
+                )
+                assertFalse(
+                    "12-hour time is the default",
+                    activity.findViewById<Switch>(R.id.clock_24_hour).isChecked,
+                )
+                assertFalse(
+                    "seconds are off by default",
+                    activity.findViewById<Switch>(R.id.clock_show_seconds).isChecked,
+                )
+                assertFalse(
+                    "the date is off by default",
+                    activity.findViewById<Switch>(R.id.clock_show_date).isChecked,
+                )
+            }
+
+            onView(withId(R.id.clock_24_hour)).perform(click())
+            onView(withId(R.id.clock_show_seconds)).perform(click())
+            onView(withId(R.id.clock_show_date)).perform(click())
+            onView(withId(R.id.clock_enabled)).perform(click())
+        }
+
+        val settings = Settings(context)
+        assertTrue(settings.clock24Hour)
+        assertTrue(settings.clockShowSeconds)
+        assertTrue(settings.clockShowDate)
+        assertFalse(settings.clockEnabled)
+    }
+
+    @Test
+    fun clock_appearance_options_are_stored() {
+        val initial = Settings(context)
+        assertEquals(ClockTextSize.MEDIUM, initial.clockTextSize)
+        assertEquals(ClockColour.WHITE, initial.clockColour)
+        assertEquals(ClockDateStyle.WEEKDAY, initial.clockDateStyle)
+
+        ActivityScenario.launch(SettingsActivity::class.java).use {
+            onView(withId(R.id.clock_text_size)).perform(click())
+            onView(withText(R.string.clock_size_large)).perform(click())
+            onView(withId(R.id.clock_colour)).perform(click())
+            onView(withText(R.string.clock_colour_rust)).perform(click())
+            onView(withId(R.id.clock_date_format)).perform(click())
+            onView(withText(R.string.clock_date_iso)).perform(click())
+        }
+
+        val stored = Settings(context)
+        assertEquals(ClockTextSize.LARGE, stored.clockTextSize)
+        assertEquals(ClockColour.RUST, stored.clockColour)
+        assertEquals(ClockDateStyle.ISO, stored.clockDateStyle)
+    }
+
+    @Test
+    fun clock_day_month_date_format_is_stored() {
+        ActivityScenario.launch(SettingsActivity::class.java).use {
+            onView(withId(R.id.clock_date_format)).perform(click())
+            onView(withText(R.string.clock_date_day_month)).perform(click())
+        }
+
+        assertEquals(ClockDateStyle.DAY_MONTH, Settings(context).clockDateStyle)
     }
 
     @Test

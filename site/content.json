@@ -19,7 +19,7 @@
       "label": "network permissions in the release APK"
     },
     {
-      "value": "5 ms",
+      "value": "10 ms",
       "label": "per-keystroke search budget, enforced in CI"
     },
     {

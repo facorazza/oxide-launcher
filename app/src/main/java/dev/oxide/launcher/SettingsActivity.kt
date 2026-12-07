@@ -51,6 +51,7 @@ class SettingsActivity : Activity() {
         setupSearch()
         setupResults()
         setupFavourites()
+        setupClock()
         setupContacts()
     }
 
@@ -106,38 +107,85 @@ class SettingsActivity : Activity() {
             if (!hasFocus) saveSearchUrl()
         }
 
-        val webSearch = findViewById<Switch>(R.id.web_search)
-        webSearch.isChecked = settings.webSearchEnabled
-        webSearch.setOnCheckedChangeListener { _, checked ->
-            settings.webSearchEnabled = checked
+        bindSwitch(R.id.web_search, settings.webSearchEnabled) {
+            settings.webSearchEnabled = it
         }
     }
 
     private fun setupResults() {
-        val calculator = findViewById<Switch>(R.id.calculator)
-        calculator.isChecked = settings.calculatorEnabled
-        calculator.setOnCheckedChangeListener { _, checked ->
-            settings.calculatorEnabled = checked
+        bindSwitch(R.id.calculator, settings.calculatorEnabled) {
+            settings.calculatorEnabled = it
         }
     }
 
     private fun setupFavourites() {
-        val byUsage = findViewById<Switch>(R.id.favourites_by_usage)
-        byUsage.isChecked = settings.favouritesByUsage
-        byUsage.setOnCheckedChangeListener { _, checked ->
-            settings.favouritesByUsage = checked
+        bindSwitch(R.id.favourites_by_usage, settings.favouritesByUsage) {
+            settings.favouritesByUsage = it
         }
-
-        val rightHanded = findViewById<Switch>(R.id.right_handed)
-        rightHanded.isChecked = settings.rightHanded
-        rightHanded.setOnCheckedChangeListener { _, checked ->
-            settings.rightHanded = checked
+        bindSwitch(R.id.right_handed, settings.rightHanded) {
+            settings.rightHanded = it
         }
+        bindSwitch(R.id.favourites_while_searching, settings.showFavouritesWhileSearching) {
+            settings.showFavouritesWhileSearching = it
+        }
+    }
 
-        val whileSearching = findViewById<Switch>(R.id.favourites_while_searching)
-        whileSearching.isChecked = settings.showFavouritesWhileSearching
-        whileSearching.setOnCheckedChangeListener { _, checked ->
-            settings.showFavouritesWhileSearching = checked
+    private fun setupClock() {
+        bindSwitch(R.id.clock_enabled, settings.clockEnabled) {
+            settings.clockEnabled = it
+        }
+        bindSwitch(R.id.clock_24_hour, settings.clock24Hour) {
+            settings.clock24Hour = it
+        }
+        bindSwitch(R.id.clock_show_seconds, settings.clockShowSeconds) {
+            settings.clockShowSeconds = it
+        }
+        bindSwitch(R.id.clock_show_date, settings.clockShowDate) {
+            settings.clockShowDate = it
+        }
+        bindSpinner(R.id.clock_text_size, enumValues<ClockTextSize>(), settings.clockTextSize) {
+            settings.clockTextSize = it
+        }
+        bindSpinner(R.id.clock_colour, enumValues<ClockColour>(), settings.clockColour) {
+            settings.clockColour = it
+        }
+        bindSpinner(R.id.clock_date_format, enumValues<ClockDateStyle>(), settings.clockDateStyle) {
+            settings.clockDateStyle = it
+        }
+    }
+
+    private fun <T> bindSpinner(
+        id: Int,
+        values: Array<T>,
+        selected: T,
+        onSelect: (T) -> Unit,
+    ) where T : Enum<T>, T : Labelled {
+        findViewById<Spinner>(id).apply {
+            adapter = ArrayAdapter(
+                this@SettingsActivity,
+                android.R.layout.simple_spinner_dropdown_item,
+                values.map { getString(it.label) },
+            )
+            setSelection(values.indexOf(selected), false)
+            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(
+                    parent: AdapterView<*>?,
+                    view: View?,
+                    position: Int,
+                    rowId: Long,
+                ) {
+                    onSelect(values[position])
+                }
+
+                override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+            }
+        }
+    }
+
+    private fun bindSwitch(id: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
+        findViewById<Switch>(id).apply {
+            isChecked = checked
+            setOnCheckedChangeListener { _, value -> onChange(value) }
         }
     }
 

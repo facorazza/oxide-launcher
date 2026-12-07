@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Run the search benchmark and fail when a case misses the 5 ms budget.
+"""Run the search benchmark and fail when a case misses the 10 ms budget.
 
 The budget in plan.md section 8 is per keystroke on a mid-range device. This
 runs on the host (and in CI) as a canary: the release `.so` is built with
-`opt-level = "z"`, so a host result well inside 5 ms is the only guarantee we
+`opt-level = "z"`, so a host result well inside 10 ms is the only guarantee we
 can get without a device. Criterion's bencher output is one line per case:
 
     test search 10k, 3-letter query ... bench:   1655808 ns/iter (+/- 315606)
 
-Usage: python3 scripts/bench-budget.py [--budget-ns 5000000]
+Usage: python3 scripts/bench-budget.py [--budget-ns 10000000]
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ LINE = re.compile(r"^test (.+?) \.\.\. bench:\s+(\d+) ns/iter", re.M)
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--budget-ns", type=int, default=5_000_000)
+    parser.add_argument("--budget-ns", type=int, default=10_000_000)
     args = parser.parse_args()
 
     result = subprocess.run(

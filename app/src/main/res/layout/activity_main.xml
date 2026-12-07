@@ -6,6 +6,17 @@
     android:background="@color/scrim"
     android:orientation="vertical">
 
+    <!-- Home-screen clock; hidden while typing. -->
+    <TextView
+        android:id="@+id/clock"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_horizontal"
+        android:paddingTop="24dp"
+        android:textColor="@android:color/white"
+        android:textSize="40sp"
+        android:visibility="gone" />
+
     <!-- Results fill the space above the search box and stack upward from it,
          so the best match sits next to the thumb. -->
     <androidx.recyclerview.widget.RecyclerView

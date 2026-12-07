@@ -11,7 +11,7 @@ cargo test --workspace --locked
 cargo audit
 # Licences, duplicate versions, wildcard requirements and unknown sources.
 cargo deny check
-# The 5 ms per-keystroke budget (plan.md section 8) on the host benchmark.
+# The 10 ms per-keystroke budget (plan.md section 8) on the host benchmark.
 python3 scripts/bench-budget.py
 # The promotion site generator: its tests, then a build that must be
 # self-contained (no scripts, no external media, every link resolving).

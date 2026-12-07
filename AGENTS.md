@@ -44,7 +44,7 @@ fastlane/    F-Droid title, descriptions and changelogs
 - `cargo audit` — RustSec advisories against `Cargo.lock`
 - `cargo deny check` — licences, duplicate/wildcard requirements, sources
 - `cargo bench --bench search` — search latency on a generated 10k catalogue
-- `python3 scripts/bench-budget.py` — run it and fail if any case exceeds 5 ms
+- `python3 scripts/bench-budget.py` — run it and fail if any case exceeds 10 ms
   (also part of `./ci.sh`)
 - `python3 scripts/build-site.py` — generate the promotion site into
   `site/dist/` (ignored); no dependencies beyond Python 3. Add

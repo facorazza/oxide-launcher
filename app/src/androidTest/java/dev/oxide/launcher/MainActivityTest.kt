@@ -13,7 +13,10 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.util.TypedValue
 import android.view.WindowManager
+import android.widget.TextView
+import androidx.core.content.ContextCompat
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -95,21 +98,35 @@ class MainActivityTest {
     @Test
     fun apps_are_enumerated() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            waitForRows(scenario, minimum = 1)
+            showAppList(scenario, minimum = 1)
         }
     }
 
     @Test
-    fun the_empty_query_lists_every_launchable_app() {
+    fun the_app_list_appears_only_while_typing() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
         val expected = launcherApps.profiles.sumOf { launcherApps.getActivityList(null, it).size }
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            waitForList(scenario) { rows -> rows.size == expected }
+            val deadline = SystemClock.uptimeMillis() + 10_000
+            while (SystemClock.uptimeMillis() < deadline &&
+                CoreHolder.core.search("", expected.toUInt()).size != expected
+            ) {
+                Thread.sleep(100)
+            }
+            assertEquals(expected, CoreHolder.core.search("", expected.toUInt()).size)
+
             scenario.onActivity { activity ->
                 val rows = (activity.findViewById<RecyclerView>(R.id.results)
                     .adapter as SearchAdapter).currentList
-                assertTrue("the empty query is an app list", rows.all { it is SearchRow.App })
+                assertTrue("the home screen must not list apps", rows.isEmpty())
+            }
+
+            showAppList(scenario, minimum = 1)
+            scenario.onActivity { activity ->
+                val rows = (activity.findViewById<RecyclerView>(R.id.results)
+                    .adapter as SearchAdapter).currentList
+                assertTrue("typing must reveal apps", rows.any { it is SearchRow.App })
             }
         }
     }
@@ -197,7 +214,7 @@ class MainActivityTest {
     @Test
     fun content_is_edge_to_edge_and_the_bars_are_inset_once() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            waitForRows(scenario, minimum = 1)
+            waitForIndex()
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
             scenario.onActivity { activity ->
                 val root = activity.findViewById<View>(R.id.root)
@@ -264,18 +281,19 @@ class MainActivityTest {
     @Test
     fun an_app_can_be_pinned_to_the_carousel_and_unpinned() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            waitForRows(scenario, minimum = 2)
+            showAppList(scenario)
             val label = firstAppLabel(scenario)
 
             // Long-press the row to open the only favourite affordance.
             onView(withText(label)).perform(longClick())
             onView(withText(R.string.add_favourite)).perform(click())
+            onView(withId(R.id.search)).perform(replaceText(""))
             waitForCarousel(scenario, count = 1)
             onView(withId(R.id.favourites)).check(matches(isDisplayed()))
             onView(withContentDescription(label)).check(matches(isDisplayed()))
 
             // The carousel is a home dock, not a search header.
-            onView(withId(R.id.search)).perform(replaceText("a"))
+            showAppList(scenario, minimum = 1)
             onView(withId(R.id.favourites))
                 .check(matches(withEffectiveVisibility(Visibility.GONE)))
             onView(withId(R.id.search)).perform(replaceText(""))
@@ -283,9 +301,11 @@ class MainActivityTest {
 
             // The carousel long-press now starts a drag, so unpin from the
             // list row, disambiguated from the pinned icon by its parent.
+            showAppList(scenario)
             onView(allOf(withText(label), isDescendantOfA(withId(R.id.results))))
                 .perform(longClick())
             onView(withText(R.string.remove_favourite)).perform(click())
+            onView(withId(R.id.search)).perform(replaceText(""))
             waitForCarousel(scenario, count = 0)
             onView(withId(R.id.favourites))
                 .check(matches(withEffectiveVisibility(Visibility.GONE)))
@@ -295,9 +315,10 @@ class MainActivityTest {
     @Test
     fun pinned_apps_can_be_reordered_by_dragging() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            waitForRows(scenario, minimum = 2)
+            showAppList(scenario)
             val labels = firstAppLabels(scenario, count = 2)
             labels.forEach(::pin)
+            onView(withId(R.id.search)).perform(replaceText(""))
             waitForCarousel(scenario, count = 2)
             assertEquals(labels, carouselLabels(scenario))
 
@@ -323,9 +344,10 @@ class MainActivityTest {
     @Test
     fun a_pinned_app_is_removed_when_dropped_outside_the_carousel() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            waitForRows(scenario, minimum = 2)
+            showAppList(scenario, minimum = 1)
             val label = firstAppLabel(scenario)
             pin(label)
+            onView(withId(R.id.search)).perform(replaceText(""))
             waitForCarousel(scenario, count = 1)
 
             // Drop onto the search box, well below the carousel.
@@ -343,9 +365,10 @@ class MainActivityTest {
     fun usage_order_puts_the_most_used_favourite_nearest_the_thumb() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            waitForRows(scenario, minimum = 2)
+            showAppList(scenario)
             val apps = firstAppEntries(scenario, count = 2)
             apps.forEach { pin(it.label) }
+            onView(withId(R.id.search)).perform(replaceText(""))
             waitForCarousel(scenario, count = 2)
 
             // A dominant history for the second app, so usage order is not a
@@ -396,9 +419,10 @@ class MainActivityTest {
     fun the_carousel_can_stay_visible_while_searching() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            waitForRows(scenario, minimum = 2)
+            showAppList(scenario)
             val apps = firstAppEntries(scenario, count = 2)
             apps.forEach { pin(it.label) }
+            onView(withId(R.id.search)).perform(replaceText(""))
             waitForCarousel(scenario, count = 2)
 
             // Give the second app a clear usage lead, then leave the carousel
@@ -442,26 +466,96 @@ class MainActivityTest {
     }
 
     @Test
-    fun the_app_list_scrolls_top_to_bottom_but_results_stack_upward() {
+    fun results_stack_upward_while_typing_and_clear_when_emptied() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            waitForRows(scenario, minimum = 2)
+            waitForIndex()
             scenario.onActivity { activity ->
                 val manager = activity.findViewById<RecyclerView>(R.id.results)
                     .layoutManager as LinearLayoutManager
-                assertFalse("the app list must read top to bottom", manager.reverseLayout)
+                assertFalse("the home list has nothing to stack", manager.reverseLayout)
             }
-            onView(withId(R.id.search)).perform(replaceText("a"))
+            showAppList(scenario)
             waitForReverseLayout(scenario, stacked = true)
             onView(withId(R.id.search)).perform(replaceText(""))
             waitForReverseLayout(scenario, stacked = false)
+            scenario.onActivity { activity ->
+                val rows = (activity.findViewById<RecyclerView>(R.id.results)
+                    .adapter as SearchAdapter).currentList
+                assertTrue("clearing the query must clear the list", rows.isEmpty())
+            }
+        }
+    }
+
+    @Test
+    fun clock_shows_on_the_home_screen_and_hides_while_typing() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitForIndex()
+            onView(withId(R.id.clock)).check(matches(isDisplayed()))
+            showAppList(scenario, minimum = 1)
+            onView(withId(R.id.clock))
+                .check(matches(withEffectiveVisibility(Visibility.GONE)))
+            onView(withId(R.id.search)).perform(replaceText(""))
+            onView(withId(R.id.clock)).check(matches(isDisplayed()))
+        }
+    }
+
+    @Test
+    fun clock_can_be_hidden_and_formatted() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        Settings(context).clock24Hour = true
+        Settings(context).clockShowSeconds = true
+        Settings(context).clockShowDate = true
+        Settings(context).clockTextSize = ClockTextSize.LARGE
+        Settings(context).clockColour = ClockColour.RUST
+        Settings(context).clockDateStyle = ClockDateStyle.ISO
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitForIndex()
+            var text = ""
+            scenario.onActivity { activity ->
+                val clock = activity.findViewById<TextView>(R.id.clock)
+                text = clock.text.toString()
+                assertEquals(
+                    "the large text size must be applied",
+                    TypedValue.applyDimension(
+                        TypedValue.COMPLEX_UNIT_SP,
+                        ClockTextSize.LARGE.sp.toFloat(),
+                        activity.resources.displayMetrics,
+                    ),
+                    clock.textSize,
+                    1f,
+                )
+                assertEquals(
+                    "the chosen colour must be applied",
+                    ContextCompat.getColor(activity, R.color.brand_rust),
+                    clock.currentTextColor,
+                )
+            }
+            assertTrue(
+                "24-hour time must not use AM/PM: $text",
+                !text.contains("AM") && !text.contains("PM"),
+            )
+            assertTrue(
+                "seconds must be shown: $text",
+                Regex("\\d{2}:\\d{2}:\\d{2}").containsMatchIn(text),
+            )
+            assertTrue(
+                "the ISO date must be shown: $text",
+                Regex("\\d{4}-\\d{2}-\\d{2}").containsMatchIn(text),
+            )
+        }
+
+        Settings(context).clockEnabled = false
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity {
+                assertEquals(View.GONE, it.findViewById<View>(R.id.clock).visibility)
+            }
         }
     }
 
     @Test
     fun search_box_sits_below_the_results_and_the_best_row_is_nearest() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            waitForRows(scenario, minimum = 2)
-            onView(withId(R.id.search)).perform(replaceText("a"))
+            showAppList(scenario, minimum = 2)
             waitForStackedResults(scenario)
             scenario.onActivity { activity ->
                 val list = activity.findViewById<RecyclerView>(R.id.results)
@@ -684,6 +778,32 @@ class MainActivityTest {
             Thread.sleep(50)
         }
         fail("the favourite carousel did not settle at $count rows")
+    }
+
+    /** Waits until the activity has handed the installed apps to the core. */
+    private fun waitForIndex() {
+        val deadline = SystemClock.uptimeMillis() + 10_000
+        while (SystemClock.uptimeMillis() < deadline) {
+            if (CoreHolder.core.search("", 1u).isNotEmpty()) return
+            Thread.sleep(50)
+        }
+        fail("the core index never received the installed apps")
+    }
+
+    /**
+     * The app list is a search result now: type a letter that matches enough
+     * installed apps so a test can reach their rows.
+     */
+    private fun showAppList(
+        scenario: ActivityScenario<MainActivity>,
+        minimum: Int = 2,
+    ) {
+        waitForIndex()
+        val query = listOf("a", "e", "i", "o", "s", "t", "n", "r").first { q ->
+            CoreHolder.core.search(q, 100u).size >= minimum
+        }
+        onView(withId(R.id.search)).perform(replaceText(query))
+        waitForRows(scenario, minimum = minimum)
     }
 
     private fun waitForRows(scenario: ActivityScenario<MainActivity>, minimum: Int) {
