@@ -60,6 +60,16 @@ class Settings(context: Context) {
             prefs.edit().putBoolean(KEY_RIGHT_HANDED, value).apply()
         }
 
+    /**
+     * Whether the pinned carousel stays visible while a query is typed. Off by
+     * default, so searching gives all the room to the results.
+     */
+    var showFavouritesWhileSearching: Boolean
+        get() = prefs.getBoolean(KEY_SHOW_FAVOURITES_WHILE_SEARCHING, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_SHOW_FAVOURITES_WHILE_SEARCHING, value).apply()
+        }
+
     /** The configured template, or the default when unset or (defensively) invalid. */
     val searchUrl: String
         get() = prefs.getString(KEY_SEARCH_URL, null)
@@ -83,6 +93,7 @@ class Settings(context: Context) {
         const val KEY_CONTACTS = "contacts_enabled"
         const val KEY_FAVOURITES_BY_USAGE = "favourites_by_usage"
         const val KEY_RIGHT_HANDED = "right_handed"
+        const val KEY_SHOW_FAVOURITES_WHILE_SEARCHING = "show_favourites_while_searching"
         const val KEY_SEARCH_URL = "search_url"
     }
 }

@@ -133,6 +133,12 @@ class SettingsActivity : Activity() {
         rightHanded.setOnCheckedChangeListener { _, checked ->
             settings.rightHanded = checked
         }
+
+        val whileSearching = findViewById<Switch>(R.id.favourites_while_searching)
+        whileSearching.isChecked = settings.showFavouritesWhileSearching
+        whileSearching.setOnCheckedChangeListener { _, checked ->
+            settings.showFavouritesWhileSearching = checked
+        }
     }
 
     private fun setupContacts() {

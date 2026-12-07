@@ -35,4 +35,6 @@
     <string name="settings_favourites_usage_summary">Order the carousel by launch frequency instead of the order you dragged. The most-used app sits nearest your thumb.</string>
     <string name="settings_right_handed">Right-handed</string>
     <string name="settings_right_handed_summary">Anchor the carousel to the right edge, so the first app is nearest the right thumb. Turn off for the left hand.</string>
+    <string name="settings_favourites_while_searching">Show while searching</string>
+    <string name="settings_favourites_while_searching_summary">Keep the pinned carousel visible while you type instead of hiding it to give the results more room.</string>
 </resources>

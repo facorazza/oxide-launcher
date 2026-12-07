@@ -393,6 +393,40 @@ class MainActivityTest {
     }
 
     @Test
+    fun the_carousel_can_stay_visible_while_searching() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitForRows(scenario, minimum = 2)
+            val apps = firstAppEntries(scenario, count = 2)
+            apps.forEach { pin(it.label) }
+            waitForCarousel(scenario, count = 2)
+
+            // Give the second app a clear usage lead, then leave the carousel
+            // visible while a query hides every app from the results. It must
+            // keep the home order instead of following the (empty) matches.
+            repeat(5_000) { CoreHolder.core.recordLaunch(apps[1].id) }
+            Settings(context).favouritesByUsage = true
+            Settings(context).showFavouritesWhileSearching = true
+            scenario.recreate()
+            waitForCarousel(scenario, count = 2)
+
+            onView(withId(R.id.search)).perform(replaceText("qqqzzzxx"))
+            onView(withId(R.id.favourites)).check(matches(isDisplayed()))
+            assertEquals(
+                "a visible carousel keeps its home order",
+                listOf(apps[1].label, apps[0].label),
+                carouselLabels(scenario),
+            )
+
+            // With the switch off again a search hides the dock as before.
+            Settings(context).showFavouritesWhileSearching = false
+            onView(withId(R.id.search)).perform(replaceText("qqqzzzxy"))
+            onView(withId(R.id.favourites))
+                .check(matches(withEffectiveVisibility(Visibility.GONE)))
+        }
+    }
+
+    @Test
     fun the_keyboard_does_not_cover_the_app_list_on_arrival() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->

@@ -78,6 +78,22 @@ class SettingsActivityTest {
     }
 
     @Test
+    fun showing_favourites_while_searching_is_off_by_default_and_stored() {
+        ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                assertFalse(
+                    "searching must give all the room to results by default",
+                    activity.findViewById<Switch>(R.id.favourites_while_searching).isChecked,
+                )
+            }
+
+            onView(withId(R.id.favourites_while_searching)).perform(click())
+        }
+
+        assertTrue(Settings(context).showFavouritesWhileSearching)
+    }
+
+    @Test
     fun the_calculator_is_on_by_default() {
         ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->

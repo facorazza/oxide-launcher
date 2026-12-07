@@ -294,9 +294,10 @@ class MainActivity : Activity() {
         if (webSearchAvailable && settings.webSearchEnabled && query.isNotBlank()) {
             rows += SearchRow.WebSearch(query.trim())
         }
-        // Pinned apps are the home dock: they hold their slot above the box
-        // only while the list is the full app list, not while searching.
-        val pinned = if (query.isBlank()) favouriteEntries(rows) else emptyList()
+        // Pinned apps are a home dock: hidden while searching unless the
+        // setting keeps them within reach of the thumb.
+        val showPins = query.isBlank() || settings.showFavouritesWhileSearching
+        val pinned = if (showPins) favouriteEntries() else emptyList()
         favouriteAdapter.submit(pinned)
         favourites.visibility = if (pinned.isEmpty()) View.GONE else View.VISIBLE
         // The thumb is on the outside edge of the hand holding the phone, so a
@@ -317,17 +318,18 @@ class MainActivity : Activity() {
 
     /**
      * The pinned apps: the store's dragged order, or by usage when the setting
-     * is on. The empty-query [rows] already rank apps by frecency, so filtering
-     * them keeps the most-used favourite first (nearest the thumb).
+     * is on. Usage ranking comes from the empty-query search, not from the
+     * current results, so a carousel left visible during a search keeps its
+     * home order and still shows pins the query does not match.
      */
-    private fun favouriteEntries(rows: List<SearchRow>): List<Entry> {
+    private fun favouriteEntries(): List<Entry> {
         val pinned = favouriteIds
             .mapNotNull { entriesById[it] }
             .filter { it.kind != Kind.CONTACT }
         if (!settings.favouritesByUsage) return pinned
         val pinnedIds = pinned.mapTo(HashSet()) { it.id }
-        return rows.filterIsInstance<SearchRow.App>()
-            .map { it.entry }
+        return CoreHolder.core.search("", entries.size.toUInt())
+            .mapNotNull { hit -> entriesById[hit.id] }
             .filter { it.id in pinnedIds }
     }
 
