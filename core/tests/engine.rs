@@ -98,6 +98,49 @@ fn unpinning_removes_the_favourite() {
 }
 
 #[test]
+fn pinning_appends_to_the_carousel_order() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = Core::with_clock(dir.path(), Box::new(FixedClock(1_000))).unwrap();
+    core.set_entries(vec![app("a", "Alpha"), app("b", "Beta"), app("c", "Gamma")]);
+
+    for id in ["c", "a", "b"] {
+        core.set_favourite(id.to_owned(), true);
+    }
+
+    assert_eq!(core.favourites(), ["c", "a", "b"]);
+}
+
+#[test]
+fn reordered_favourites_survive_a_restart() {
+    let dir = tempfile::tempdir().unwrap();
+    {
+        let core = Core::with_clock(dir.path(), Box::new(FixedClock(1_000))).unwrap();
+        core.set_entries(vec![app("a", "Alpha"), app("b", "Beta"), app("c", "Gamma")]);
+        for id in ["a", "b", "c"] {
+            core.set_favourite(id.to_owned(), true);
+        }
+        core.reorder_favourites(vec!["c".to_owned(), "a".to_owned(), "b".to_owned()]);
+        core.flush().unwrap();
+    }
+
+    let core = Core::with_clock(dir.path(), Box::new(FixedClock(1_000))).unwrap();
+    assert_eq!(core.favourites(), ["c", "a", "b"]);
+}
+
+#[test]
+fn reordering_ignores_unknown_ids_and_keeps_omitted_pins() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = Core::with_clock(dir.path(), Box::new(FixedClock(1_000))).unwrap();
+    core.set_entries(vec![app("a", "Alpha"), app("b", "Beta")]);
+    core.set_favourite("a".to_owned(), true);
+    core.set_favourite("b".to_owned(), true);
+
+    core.reorder_favourites(vec!["b".to_owned(), "missing".to_owned(), "b".to_owned()]);
+
+    assert_eq!(core.favourites(), ["b", "a"]);
+}
+
+#[test]
 fn contacts_cannot_be_pinned() {
     let dir = tempfile::tempdir().unwrap();
     let core = Core::with_clock(dir.path(), Box::new(FixedClock(1_000))).unwrap();

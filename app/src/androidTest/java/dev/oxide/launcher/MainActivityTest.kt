@@ -10,7 +10,9 @@ import android.content.Intent
 import android.content.pm.LauncherApps
 import android.net.Uri
 import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.WindowManager
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
@@ -20,6 +22,8 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.UiController
+import androidx.test.espresso.ViewAction
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
 import androidx.test.espresso.action.ViewActions.longClick
@@ -34,13 +38,16 @@ import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasData
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra
 import androidx.test.espresso.matcher.ViewMatchers.Visibility
+import androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.isDisplayingAtLeast
 import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
 import androidx.test.espresso.matcher.ViewMatchers.withEffectiveVisibility
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.hamcrest.Matcher
 import org.hamcrest.Matchers.allOf
 import org.hamcrest.Matchers.containsString
 import org.junit.After
@@ -52,6 +59,7 @@ import org.junit.Before
 import org.junit.BeforeClass
 import org.junit.Test
 import org.junit.runner.RunWith
+import uniffi.launcher_core.Entry
 
 /**
  * The HOME activity on a device: enumeration, the calculator row and the
@@ -273,11 +281,114 @@ class MainActivityTest {
             onView(withId(R.id.search)).perform(replaceText(""))
             onView(withId(R.id.favourites)).check(matches(isDisplayed()))
 
-            onView(withContentDescription(label)).perform(longClick())
+            // The carousel long-press now starts a drag, so unpin from the
+            // list row, disambiguated from the pinned icon by its parent.
+            onView(allOf(withText(label), isDescendantOfA(withId(R.id.results))))
+                .perform(longClick())
             onView(withText(R.string.remove_favourite)).perform(click())
             waitForCarousel(scenario, count = 0)
             onView(withId(R.id.favourites))
                 .check(matches(withEffectiveVisibility(Visibility.GONE)))
+        }
+    }
+
+    @Test
+    fun pinned_apps_can_be_reordered_by_dragging() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitForRows(scenario, minimum = 2)
+            val labels = firstAppLabels(scenario, count = 2)
+            labels.forEach(::pin)
+            waitForCarousel(scenario, count = 2)
+            assertEquals(labels, carouselLabels(scenario))
+
+            // Right-handed is the default, so slot 0 is on the right; drag it
+            // left over the next icon.
+            onView(withContentDescription(labels[0]))
+                .perform(DragFavouriteAction(dxDp = -96f, dyDp = 0f))
+
+            val expected = listOf(labels[1], labels[0])
+            waitForCarouselOrder(scenario, expected)
+            // The reorder shows before the system delivers ACTION_DRAG_ENDED,
+            // which is what persists it, so wait for the store too.
+            waitForStoredOrder(carouselIds(scenario))
+            assertEquals(expected, carouselLabels(scenario))
+            assertEquals(
+                "the store must keep the dragged order",
+                carouselIds(scenario),
+                CoreHolder.core.favourites(),
+            )
+        }
+    }
+
+    @Test
+    fun a_pinned_app_is_removed_when_dropped_outside_the_carousel() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitForRows(scenario, minimum = 2)
+            val label = firstAppLabel(scenario)
+            pin(label)
+            waitForCarousel(scenario, count = 1)
+
+            // Drop onto the search box, well below the carousel.
+            onView(withContentDescription(label))
+                .perform(DragFavouriteAction(dxDp = 0f, dyDp = 96f))
+
+            waitForCarousel(scenario, count = 0)
+            onView(withId(R.id.favourites))
+                .check(matches(withEffectiveVisibility(Visibility.GONE)))
+            assertTrue(CoreHolder.core.favourites().isEmpty())
+        }
+    }
+
+    @Test
+    fun usage_order_puts_the_most_used_favourite_nearest_the_thumb() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitForRows(scenario, minimum = 2)
+            val apps = firstAppEntries(scenario, count = 2)
+            apps.forEach { pin(it.label) }
+            waitForCarousel(scenario, count = 2)
+
+            // A dominant history for the second app, so usage order is not a
+            // tie broken by label.
+            repeat(5_000) { CoreHolder.core.recordLaunch(apps[1].id) }
+            Settings(context).favouritesByUsage = true
+            Settings(context).rightHanded = true
+            scenario.recreate()
+            waitForCarousel(scenario, count = 2)
+
+            assertEquals(
+                "the most-used app must be first",
+                listOf(apps[1].label, apps[0].label),
+                carouselLabels(scenario),
+            )
+            scenario.onActivity { activity ->
+                val manager = activity.findViewById<RecyclerView>(R.id.favourites)
+                    .layoutManager as LinearLayoutManager
+                assertTrue("right-handed must anchor at the right", manager.reverseLayout)
+            }
+
+            // Usage order is not draggable.
+            onView(withContentDescription(apps[1].label))
+                .perform(DragFavouriteAction(dxDp = 96f, dyDp = 0f))
+            assertEquals(
+                "usage order must not be draggable",
+                listOf(apps[1].label, apps[0].label),
+                carouselLabels(scenario),
+            )
+
+            // Switching hands mirrors the anchor but keeps the sequence.
+            Settings(context).rightHanded = false
+            scenario.recreate()
+            waitForCarousel(scenario, count = 2)
+            assertEquals(
+                listOf(apps[1].label, apps[0].label),
+                carouselLabels(scenario),
+            )
+            scenario.onActivity { activity ->
+                val manager = activity.findViewById<RecyclerView>(R.id.favourites)
+                    .layoutManager as LinearLayoutManager
+                assertFalse("left-handed must anchor at the left", manager.reverseLayout)
+            }
         }
     }
 
@@ -446,6 +557,86 @@ class MainActivityTest {
         return label
     }
 
+    /** The first [count] launchable rows, so a test can pin and launch them. */
+    private fun firstAppEntries(
+        scenario: ActivityScenario<MainActivity>,
+        count: Int,
+    ): List<Entry> {
+        var entries = emptyList<Entry>()
+        scenario.onActivity { activity ->
+            entries = (activity.findViewById<RecyclerView>(R.id.results)
+                .adapter as SearchAdapter).currentList
+                .filterIsInstance<SearchRow.App>()
+                .take(count)
+                .map { it.entry }
+        }
+        return entries
+    }
+
+    /** The labels of the first [count] launchable rows. */
+    private fun firstAppLabels(
+        scenario: ActivityScenario<MainActivity>,
+        count: Int,
+    ): List<String> {
+        var labels = emptyList<String>()
+        scenario.onActivity { activity ->
+            val rows = (activity.findViewById<RecyclerView>(R.id.results)
+                .adapter as SearchAdapter).currentList
+            labels = rows.filterIsInstance<SearchRow.App>()
+                .take(count)
+                .map { it.entry.label }
+        }
+        return labels
+    }
+
+    /** Pins [label] through the results-row dialog. */
+    private fun pin(label: String) {
+        onView(withText(label)).perform(longClick())
+        onView(withText(R.string.add_favourite)).perform(click())
+    }
+
+    private fun carouselLabels(scenario: ActivityScenario<MainActivity>): List<String> {
+        var labels = emptyList<String>()
+        scenario.onActivity { activity ->
+            labels = favouriteAdapter(activity).entries().map { it.label }
+        }
+        return labels
+    }
+
+    private fun carouselIds(scenario: ActivityScenario<MainActivity>): List<String> {
+        var ids = emptyList<String>()
+        scenario.onActivity { activity ->
+            ids = favouriteAdapter(activity).entries().map { it.id }
+        }
+        return ids
+    }
+
+    private fun favouriteAdapter(activity: Activity): FavouriteAdapter =
+        activity.findViewById<RecyclerView>(R.id.favourites).adapter as FavouriteAdapter
+
+    /** Waits until the carousel shows [expected] in that order. */
+    private fun waitForCarouselOrder(
+        scenario: ActivityScenario<MainActivity>,
+        expected: List<String>,
+    ) {
+        val deadline = SystemClock.uptimeMillis() + 10_000
+        while (SystemClock.uptimeMillis() < deadline) {
+            if (carouselLabels(scenario) == expected) return
+            Thread.sleep(50)
+        }
+        fail("the carousel showed ${carouselLabels(scenario)}, expected $expected")
+    }
+
+    /** Waits until the core store holds [ids] as the favourite order. */
+    private fun waitForStoredOrder(ids: List<String>) {
+        val deadline = SystemClock.uptimeMillis() + 10_000
+        while (SystemClock.uptimeMillis() < deadline) {
+            if (CoreHolder.core.favourites() == ids) return
+            Thread.sleep(50)
+        }
+        fail("the store held ${CoreHolder.core.favourites()}, expected $ids")
+    }
+
     /** Waits until the pinned carousel holds [count] rows. */
     private fun waitForCarousel(scenario: ActivityScenario<MainActivity>, count: Int) {
         val deadline = SystemClock.uptimeMillis() + 10_000
@@ -492,5 +683,59 @@ class MainActivityTest {
                 Thread.sleep(100)
             }
         }
+    }
+}
+
+/**
+ * Holds a press long enough to start a carousel drag, then moves by the given
+ * number of dp and releases. Espresso's own swipe is too quick: it lifts before
+ * the long-press timeout, so [View.startDragAndDrop] never runs.
+ */
+private class DragFavouriteAction(
+    private val dxDp: Float,
+    private val dyDp: Float,
+) : ViewAction {
+
+    override fun getConstraints(): Matcher<View> = isDisplayingAtLeast(50)
+
+    override fun getDescription(): String = "drag a pinned icon by ($dxDp, $dyDp) dp"
+
+    override fun perform(uiController: UiController, view: View) {
+        val density = view.resources.displayMetrics.density
+        val dx = dxDp * density
+        val dy = dyDp * density
+        val location = IntArray(2)
+        view.getLocationOnScreen(location)
+        val x = location[0] + view.width / 2f
+        val y = location[1] + view.height / 2f
+        val downTime = SystemClock.uptimeMillis()
+        uiController.injectMotionEvent(
+            MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, x, y, 0),
+        )
+
+        // Let the long-press recogniser hand the row to startDragAndDrop.
+        uiController.loopMainThreadForAtLeast(ViewConfiguration.getLongPressTimeout() + 250L)
+
+        val steps = 16
+        for (step in 1..steps) {
+            val now = SystemClock.uptimeMillis()
+            uiController.injectMotionEvent(
+                MotionEvent.obtain(
+                    downTime,
+                    now,
+                    MotionEvent.ACTION_MOVE,
+                    x + dx * step / steps,
+                    y + dy * step / steps,
+                    0,
+                ),
+            )
+            uiController.loopMainThreadForAtLeast(24L)
+        }
+
+        val upTime = SystemClock.uptimeMillis()
+        uiController.injectMotionEvent(
+            MotionEvent.obtain(downTime, upTime, MotionEvent.ACTION_UP, x + dx, y + dy, 0),
+        )
+        uiController.loopMainThreadUntilIdle()
     }
 }

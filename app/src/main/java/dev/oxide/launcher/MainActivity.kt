@@ -16,6 +16,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.UserHandle
 import android.provider.ContactsContract
+import android.view.DragEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
@@ -49,11 +50,16 @@ class MainActivity : Activity() {
     private lateinit var results: RecyclerView
     private lateinit var favouriteAdapter: FavouriteAdapter
     private lateinit var favourites: RecyclerView
+    private lateinit var favouriteHint: View
     private lateinit var icons: IconLoader
     private lateinit var settings: Settings
     private lateinit var field: EditText
     private var entries: List<Entry> = emptyList()
-    private var favouriteIds: Set<String> = emptySet()
+    private var entriesById: Map<String, Entry> = emptyMap()
+    private var favouriteIds: List<String> = emptyList()
+    private var draggedFavourite: Entry? = null
+    private var draggedFavouriteView: View? = null
+    private var draggingOutside = false
     private var webSearchAvailable = false
     private var initialLoadDone = false
     private var contactsLoaded = false
@@ -101,7 +107,9 @@ class MainActivity : Activity() {
         settings = Settings(this)
         field = findViewById(R.id.search)
         adapter = SearchAdapter(icons, ::onRowClick, ::onRowLongClick)
-        favouriteAdapter = FavouriteAdapter(icons, ::launchApp, ::showFavouriteDialog)
+        favouriteAdapter = FavouriteAdapter(icons, ::launchApp, ::startFavouriteDrag)
+        favouriteHint = findViewById(R.id.favourite_hint)
+        findViewById<View>(R.id.root).setOnDragListener { _, event -> onFavouriteDrag(event) }
         webSearchAvailable = WebSearch.available(this)
 
         findViewById<View>(R.id.settings).setOnClickListener {
@@ -239,8 +247,9 @@ class MainActivity : Activity() {
             emptyList()
         }
         entries = apps + people
+        entriesById = entries.associateBy { it.id }
         CoreHolder.core.setEntries(entries)
-        favouriteIds = CoreHolder.core.favourites().toSet()
+        favouriteIds = CoreHolder.core.favourites()
         contactsLoaded = includeContacts
         syncContactObserver(includeContacts)
         refresh()
@@ -287,9 +296,13 @@ class MainActivity : Activity() {
         }
         // Pinned apps are the home dock: they hold their slot above the box
         // only while the list is the full app list, not while searching.
-        val pinned = if (query.isBlank()) favouriteEntries() else emptyList()
-        favouriteAdapter.submitList(pinned)
+        val pinned = if (query.isBlank()) favouriteEntries(rows) else emptyList()
+        favouriteAdapter.submit(pinned)
         favourites.visibility = if (pinned.isEmpty()) View.GONE else View.VISIBLE
+        // The thumb is on the outside edge of the hand holding the phone, so a
+        // right-handed carousel starts at the right and fills leftwards.
+        (favourites.layoutManager as LinearLayoutManager).reverseLayout =
+            settings.rightHanded
         // An app list reads top-to-bottom; ranked search results stack upward
         // so the best hit stays next to the search box and the thumb.
         val stacked = query.isNotBlank()
@@ -302,11 +315,100 @@ class MainActivity : Activity() {
         }
     }
 
-    /** The pinned apps, in the order the carousel shows them. */
-    private fun favouriteEntries(): List<Entry> =
-        entries
-            .filter { it.kind != Kind.CONTACT && it.id in favouriteIds }
-            .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
+    /**
+     * The pinned apps: the store's dragged order, or by usage when the setting
+     * is on. The empty-query [rows] already rank apps by frecency, so filtering
+     * them keeps the most-used favourite first (nearest the thumb).
+     */
+    private fun favouriteEntries(rows: List<SearchRow>): List<Entry> {
+        val pinned = favouriteIds
+            .mapNotNull { entriesById[it] }
+            .filter { it.kind != Kind.CONTACT }
+        if (!settings.favouritesByUsage) return pinned
+        val pinnedIds = pinned.mapTo(HashSet()) { it.id }
+        return rows.filterIsInstance<SearchRow.App>()
+            .map { it.entry }
+            .filter { it.id in pinnedIds }
+    }
+
+    /**
+     * Long-press on a pinned icon picks it up. While the finger is over the
+     * carousel, rows move under it; outside it, the drop removes the pin.
+     */
+    private fun startFavouriteDrag(entry: Entry, view: View) {
+        if (draggedFavourite != null) return
+        if (settings.favouritesByUsage) {
+            Toast.makeText(this, R.string.favourite_reorder_locked, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val clip = ClipData(
+            FAVOURITE_DRAG_LABEL,
+            arrayOf(FAVOURITE_DRAG_MIME),
+            ClipData.Item(entry.id),
+        )
+        if (!view.startDragAndDrop(clip, View.DragShadowBuilder(view), null, 0)) return
+        draggedFavourite = entry
+        draggedFavouriteView = view
+        draggingOutside = false
+        view.alpha = 0.35f
+    }
+
+    private fun onFavouriteDrag(event: DragEvent): Boolean {
+        val dragged = draggedFavourite ?: return false
+        when (event.action) {
+            DragEvent.ACTION_DRAG_STARTED ->
+                return event.clipDescription.hasMimeType(FAVOURITE_DRAG_MIME)
+            DragEvent.ACTION_DRAG_ENDED -> {
+                finishFavouriteDrag()
+                return true
+            }
+        }
+
+        val outside = !withinCarousel(event.x, event.y)
+        if (outside != draggingOutside) {
+            draggingOutside = outside
+            favouriteHint.visibility = if (outside) View.VISIBLE else View.GONE
+        }
+        if (!outside) {
+            val from = favouriteAdapter.indexOf(dragged.id)
+            val child = favourites.findChildViewUnder(
+                event.x - favourites.left,
+                event.y - favourites.top,
+            )
+            val to = child?.let { favourites.getChildAdapterPosition(it) }
+                ?: RecyclerView.NO_POSITION
+            if (from != -1 && to != RecyclerView.NO_POSITION && to != from) {
+                favouriteAdapter.move(from, to)
+            }
+        }
+        return true
+    }
+
+    /** Generous vertical slack: a horizontal reorder must not unpin. */
+    private fun withinCarousel(x: Float, y: Float): Boolean {
+        val slop = DRAG_SLOP_DP * resources.displayMetrics.density
+        return x >= favourites.left && x <= favourites.right &&
+            y >= favourites.top - slop && y <= favourites.bottom + slop
+    }
+
+    private fun finishFavouriteDrag() {
+        val entry = draggedFavourite ?: return
+        draggedFavourite = null
+        draggedFavouriteView?.alpha = 1f
+        draggedFavouriteView = null
+        favouriteHint.visibility = View.GONE
+        val remove = draggingOutside
+        draggingOutside = false
+
+        if (remove) {
+            CoreHolder.core.setFavourite(entry.id, false)
+        } else {
+            CoreHolder.core.reorderFavourites(favouriteAdapter.entries().map { it.id })
+        }
+        favouriteIds = CoreHolder.core.favourites()
+        CoreHolder.flushAsync()
+        refresh()
+    }
 
     private fun onRowLongClick(row: SearchRow) {
         if (row is SearchRow.App) showFavouriteDialog(row.entry)
@@ -321,7 +423,7 @@ class MainActivity : Activity() {
                 if (pinned) R.string.remove_favourite else R.string.add_favourite,
             ) { _, _ ->
                 CoreHolder.core.setFavourite(entry.id, !pinned)
-                favouriteIds = CoreHolder.core.favourites().toSet()
+                favouriteIds = CoreHolder.core.favourites()
                 CoreHolder.flushAsync()
                 refresh()
             }
@@ -383,5 +485,8 @@ class MainActivity : Activity() {
         const val LIMIT = 50u
         const val RELOAD_DEBOUNCE_MS = 300L
         const val REQUEST_HOME_ROLE = 1
+        const val FAVOURITE_DRAG_LABEL = "favourite"
+        const val FAVOURITE_DRAG_MIME = "application/vnd.oxide.favourite"
+        const val DRAG_SLOP_DP = 24
     }
 }

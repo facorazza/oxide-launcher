@@ -9,7 +9,6 @@ use crate::history::{History, MAX_HISTORY_RECORDS};
 use crate::index::Index;
 use crate::search::{self, Hit};
 use crate::store::{self, Snapshot};
-use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -58,8 +57,9 @@ impl From<std::io::Error> for CoreError {
 struct Inner {
     index: Index,
     history: History,
-    /// App ids pinned above the search box. A set, so a toggle is idempotent.
-    favourites: BTreeSet<String>,
+    /// App ids pinned above the search box, in the order the carousel shows
+    /// them. Pinning appends; the shell may reorder the list afterwards.
+    favourites: Vec<String>,
 }
 
 /// The launcher's state: an app index plus launch history, backed by a file.
@@ -80,7 +80,7 @@ impl Core {
         let path = data_dir.as_ref().join(STORE_FILE);
         let snapshot = store::load(&path).unwrap_or_default();
         let history = snapshot.history();
-        let favourites = snapshot.favourites.into_iter().collect();
+        let favourites = snapshot.favourites;
         let mut index = Index::new();
         index.set(snapshot.entries);
         Ok(Self {
@@ -136,26 +136,49 @@ impl Core {
         self.lock().history.record(&id, now);
     }
 
-    /// Ids of the apps pinned above the search box, sorted by id.
+    /// Ids of the apps pinned above the search box, in display order.
     pub fn favourites(&self) -> Vec<String> {
-        self.lock().favourites.iter().cloned().collect()
+        self.lock().favourites.clone()
     }
 
-    /// Pin or unpin an app. Contacts cannot be pinned: their ids must never
-    /// reach the store (plan.md section 4).
+    /// Pin or unpin an app. A new pin goes to the end of the carousel; pinning
+    /// twice is a no-op. Contacts cannot be pinned: their ids must never reach
+    /// the store (plan.md section 4).
     pub fn set_favourite(&self, id: String, favourite: bool) {
         let mut inner = self.lock();
         if favourite {
-            if inner
-                .index
-                .get(&id)
-                .is_some_and(|entry| entry.kind != Kind::Contact)
+            if !inner.favourites.contains(&id)
+                && inner
+                    .index
+                    .get(&id)
+                    .is_some_and(|entry| entry.kind != Kind::Contact)
             {
-                inner.favourites.insert(id);
+                inner.favourites.push(id);
             }
         } else {
-            inner.favourites.remove(&id);
+            inner.favourites.retain(|pinned| pinned != &id);
         }
+    }
+
+    /// Replace the carousel order with `ids`.
+    ///
+    /// Unknown and duplicate ids are ignored, and anything currently pinned
+    /// that `ids` omits keeps its old slot at the end: the shell can never
+    /// lose a pin through a stale list.
+    pub fn reorder_favourites(&self, ids: Vec<String>) {
+        let mut inner = self.lock();
+        let mut reordered: Vec<String> = Vec::with_capacity(inner.favourites.len());
+        for id in ids {
+            if inner.favourites.contains(&id) && !reordered.contains(&id) {
+                reordered.push(id);
+            }
+        }
+        for id in &inner.favourites {
+            if !reordered.contains(id) {
+                reordered.push(id.clone());
+            }
+        }
+        inner.favourites = reordered;
     }
 
     /// Write the current state to disk atomically.
@@ -175,7 +198,7 @@ impl Core {
                 .filter(|entry| entry.kind != Kind::Contact)
                 .cloned()
                 .collect();
-            let favourites = inner.favourites.iter().cloned().collect();
+            let favourites = inner.favourites.clone();
             Snapshot::from_parts(entries, &inner.history, favourites)
         };
         store::save(&self.path, &snapshot).map_err(CoreError::from)

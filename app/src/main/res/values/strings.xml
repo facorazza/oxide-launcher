@@ -8,10 +8,13 @@
 
     <string name="add_favourite">Add to favourites</string>
     <string name="remove_favourite">Remove from favourites</string>
+    <string name="favourite_drop_remove">Release to remove</string>
+    <string name="favourite_reorder_locked">Turn off \u201cMost used first\u201d in Settings to reorder</string>
 
     <string name="settings">Settings</string>
     <string name="settings_section_search">Search</string>
     <string name="settings_section_results">Results</string>
+    <string name="settings_section_favourites">Favourites</string>
 
     <string name="settings_search_engine">Search engine</string>
     <string name="settings_engine_custom">Custom\u2026</string>
@@ -27,4 +30,9 @@
     <string name="settings_contacts">Contacts</string>
     <string name="settings_contacts_summary">Search contact names when the query is not empty. Off by default; needs the contacts permission. Names are not saved and never leave the device.</string>
     <string name="settings_contacts_denied">Contacts permission is required to search contacts</string>
+
+    <string name="settings_favourites_usage">Most used first</string>
+    <string name="settings_favourites_usage_summary">Order the carousel by launch frequency instead of the order you dragged. The most-used app sits nearest your thumb.</string>
+    <string name="settings_right_handed">Right-handed</string>
+    <string name="settings_right_handed_summary">Anchor the carousel to the right edge, so the first app is nearest the right thumb. Turn off for the left hand.</string>
 </resources>

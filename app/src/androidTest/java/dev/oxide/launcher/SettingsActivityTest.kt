@@ -51,7 +51,30 @@ class SettingsActivityTest {
         ActivityScenario.launch(SettingsActivity::class.java).use {
             onView(withText(R.string.settings_section_search)).check(matches(isDisplayed()))
             onView(withText(R.string.settings_section_results)).check(matches(isDisplayed()))
+            onView(withText(R.string.settings_section_favourites)).check(matches(isDisplayed()))
         }
+    }
+
+    @Test
+    fun carousel_ordering_and_handedness_are_stored() {
+        ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                assertFalse(
+                    "pins must start in the dragged order",
+                    activity.findViewById<Switch>(R.id.favourites_by_usage).isChecked,
+                )
+                assertTrue(
+                    "right-handed is the default",
+                    activity.findViewById<Switch>(R.id.right_handed).isChecked,
+                )
+            }
+
+            onView(withId(R.id.favourites_by_usage)).perform(click())
+            onView(withId(R.id.right_handed)).perform(click())
+        }
+
+        assertTrue(Settings(context).favouritesByUsage)
+        assertFalse(Settings(context).rightHanded)
     }
 
     @Test

@@ -127,5 +127,38 @@
             android:text="@string/settings_contacts_summary"
             android:textColor="#B3FFFFFF"
             android:textSize="14sp" />
+
+        <TextView
+            style="@style/SettingsSection"
+            android:text="@string/settings_section_favourites" />
+
+        <Switch
+            android:id="@+id/favourites_by_usage"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/settings_favourites_usage"
+            android:textColor="@android:color/white" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/settings_favourites_usage_summary"
+            android:textColor="#B3FFFFFF"
+            android:textSize="14sp" />
+
+        <Switch
+            android:id="@+id/right_handed"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/settings_right_handed"
+            android:textColor="@android:color/white" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/settings_right_handed_summary"
+            android:textColor="#B3FFFFFF"
+            android:textSize="14sp" />
     </LinearLayout>
 </ScrollView>

@@ -50,6 +50,7 @@ class SettingsActivity : Activity() {
 
         setupSearch()
         setupResults()
+        setupFavourites()
         setupContacts()
     }
 
@@ -117,6 +118,20 @@ class SettingsActivity : Activity() {
         calculator.isChecked = settings.calculatorEnabled
         calculator.setOnCheckedChangeListener { _, checked ->
             settings.calculatorEnabled = checked
+        }
+    }
+
+    private fun setupFavourites() {
+        val byUsage = findViewById<Switch>(R.id.favourites_by_usage)
+        byUsage.isChecked = settings.favouritesByUsage
+        byUsage.setOnCheckedChangeListener { _, checked ->
+            settings.favouritesByUsage = checked
+        }
+
+        val rightHanded = findViewById<Switch>(R.id.right_handed)
+        rightHanded.isChecked = settings.rightHanded
+        rightHanded.setOnCheckedChangeListener { _, checked ->
+            settings.rightHanded = checked
         }
     }
 

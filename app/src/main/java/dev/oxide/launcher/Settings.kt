@@ -39,6 +39,27 @@ class Settings(context: Context) {
             prefs.edit().putBoolean(KEY_CONTACTS, value).apply()
         }
 
+    /**
+     * Whether the pinned carousel is ordered by usage instead of the order the
+     * user dragged it into. Off by default, so pins stay where they are put.
+     */
+    var favouritesByUsage: Boolean
+        get() = prefs.getBoolean(KEY_FAVOURITES_BY_USAGE, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_FAVOURITES_BY_USAGE, value).apply()
+        }
+
+    /**
+     * Whether the carousel is anchored to the right edge, so the first app sits
+     * next to the right thumb. Right-handed is the default; turning it off
+     * anchors the carousel to the left.
+     */
+    var rightHanded: Boolean
+        get() = prefs.getBoolean(KEY_RIGHT_HANDED, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_RIGHT_HANDED, value).apply()
+        }
+
     /** The configured template, or the default when unset or (defensively) invalid. */
     val searchUrl: String
         get() = prefs.getString(KEY_SEARCH_URL, null)
@@ -60,6 +81,8 @@ class Settings(context: Context) {
         const val KEY_WEB_SEARCH = "web_search_enabled"
         const val KEY_CALCULATOR = "calculator_enabled"
         const val KEY_CONTACTS = "contacts_enabled"
+        const val KEY_FAVOURITES_BY_USAGE = "favourites_by_usage"
+        const val KEY_RIGHT_HANDED = "right_handed"
         const val KEY_SEARCH_URL = "search_url"
     }
 }

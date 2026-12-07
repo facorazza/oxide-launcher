@@ -29,8 +29,8 @@ pub struct Snapshot {
     pub version: u8,
     pub entries: Vec<Entry>,
     pub history: BTreeMap<String, HistoryEntry>,
-    /// Ids pinned above the search box. Sorted, so identical state serialises to
-    /// identical bytes.
+    /// Ids pinned above the search box, in the user's carousel order. The list
+    /// is the order itself, so identical state serialises to identical bytes.
     pub favourites: Vec<String>,
 }
 
