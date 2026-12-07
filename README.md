@@ -12,8 +12,9 @@ including the threat model.
 
 - No `INTERNET` permission: the app cannot open a socket, even by accident.
   Web search hands a query to the browser with an `Intent`.
-- No `QUERY_ALL_PACKAGES`: a HOME app sees launchable activities through
-  `LauncherApps`.
+- No `QUERY_ALL_PACKAGES`: `<queries>` declares only `MAIN`/`LAUNCHER`
+  activities, which is what `LauncherApps` needs to enumerate the app list
+  (the HOME role alone does not exempt it from package visibility).
 - No analytics, accounts, telemetry, crash reporting or ads.
 - No wallpaper code and no bundled web view.
 - No backing up of history; `allowBackup="false"` and all data extraction is

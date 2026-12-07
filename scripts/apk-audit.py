@@ -73,6 +73,23 @@ def attrs(block: str) -> dict[str, str]:
     return {name: value for name, value in ATTR.findall(block)}
 
 
+def element(manifest: str, name: str) -> str:
+    """The aapt2 xmltree block for one top-level element, by indentation."""
+    lines = manifest.splitlines()
+    for index, line in enumerate(lines):
+        if not line.strip().startswith(f"E: {name}"):
+            continue
+        indentation = len(line) - len(line.lstrip())
+        block = [line]
+        for following in lines[index + 1 :]:
+            if following.strip().startswith("E: "):
+                if len(following) - len(following.lstrip()) <= indentation:
+                    break
+            block.append(following)
+        return "\n".join(block)
+    return ""
+
+
 def fail(message: str) -> None:
     print(f"FAIL: {message}", file=sys.stderr)
     raise SystemExit(1)
@@ -99,6 +116,18 @@ def main() -> None:
     print(f"[ok] permissions: {sorted(requested)}")
 
     manifest = dump(apk, "xmltree", "--file", "AndroidManifest.xml")
+
+    # LauncherApps is filtered by package visibility, so the launchable
+    # activities must be declared in <queries>; without it the app only sees
+    # packages it has already interacted with.
+    queries = element(manifest, "queries")
+    for required in (
+        "android.intent.action.MAIN",
+        "android.intent.category.LAUNCHER",
+    ):
+        if required not in queries:
+            fail(f"<queries> must declare {required}")
+    print("[ok] visibility: MAIN/LAUNCHER declared in <queries>")
 
     activities: dict[str, bool] = {}
     services: dict[str, tuple[bool, str]] = {}

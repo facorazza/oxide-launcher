@@ -1,6 +1,6 @@
 Oxide Launcher replaces the home screen with one search box. Type a few letters and launch an app; the ranking learns from what you open and decays over time. It also evaluates arithmetic inline and, if you want it, searches the web through your browser.
 
-Everything local. The app has no Internet permission, no analytics, no accounts, no ads and no bundled web view. Web search only hands a query to the browser with an Intent, and the release APK cannot open a socket even by accident. Apps are enumerated through LauncherApps, so QUERY_ALL_PACKAGES is not needed either.
+Everything local. The app has no Internet permission, no analytics, no accounts, no ads and no bundled web view. Web search only hands a query to the browser with an Intent, and the release APK cannot open a socket even by accident. Apps are enumerated through LauncherApps with visibility scoped to launchable activities, so QUERY_ALL_PACKAGES is not needed either.
 
 Features:
 - fuzzy app search with frecency ranking and launch history

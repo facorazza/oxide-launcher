@@ -45,6 +45,7 @@ class MainActivity : Activity() {
     private lateinit var repository: AppRepository
     private lateinit var contacts: ContactsProvider
     private lateinit var adapter: SearchAdapter
+    private lateinit var results: RecyclerView
     private lateinit var icons: IconLoader
     private lateinit var settings: Settings
     private lateinit var field: EditText
@@ -102,14 +103,18 @@ class MainActivity : Activity() {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
 
-        findViewById<RecyclerView>(R.id.results).apply {
+        results = findViewById<RecyclerView>(R.id.results).apply {
             layoutManager = LinearLayoutManager(this@MainActivity).apply {
-                // The search box is below the list, so stack rows upward and
-                // keep the best match (position 0) nearest the thumb.
+                // Search results stack upward from the box, so the best match
+                // sits nearest the thumb. The empty query is a normal app list
+                // instead; [refresh] switches the direction.
                 reverseLayout = true
             }
             adapter = this@MainActivity.adapter
             addItemDecoration(DividerItemDecoration(this@MainActivity, DividerItemDecoration.VERTICAL))
+            // Results change on every keystroke; animating each diff makes the
+            // list lag behind the query and shifts rows mid-flight.
+            itemAnimator = null
         }
 
         field.doAfterTextChanged { refresh() }
@@ -125,13 +130,14 @@ class MainActivity : Activity() {
 
         registerBackHandler()
         applySystemBarInsets()
-        // A launcher must be typeable on arrival, without a tap on the box.
-        // The window stays edge-to-edge and the IME inset lifts the search box,
-        // so do not let the system resize or pan it. setSoftInputMode replaces
-        // the whole mode, so keep this explicit and mirror adjustNothing in the
-        // manifest.
+        // Arrive on the app list, not on half a screen of keyboard: the box
+        // keeps focus (hardware keyboards and type-to-search still work) but
+        // the IME opens when the box is tapped. The window stays edge-to-edge
+        // and the IME inset lifts the search box, so do not let the system
+        // resize or pan it. setSoftInputMode replaces the whole mode, so keep
+        // this explicit and mirror adjustNothing in the manifest.
         window.setSoftInputMode(
-            WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or
+            WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN or
                 WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING,
         )
         field.requestFocus()
@@ -266,7 +272,16 @@ class MainActivity : Activity() {
         if (webSearchAvailable && settings.webSearchEnabled && query.isNotBlank()) {
             rows += SearchRow.WebSearch(query.trim())
         }
-        adapter.submitList(rows)
+        // An app list reads top-to-bottom; ranked search results stack upward
+        // so the best hit stays next to the search box and the thumb.
+        val stacked = query.isNotBlank()
+        val manager = results.layoutManager as LinearLayoutManager
+        val flipped = manager.reverseLayout != stacked
+        manager.reverseLayout = stacked
+        // Scroll after the diff is committed, or the old list's position wins.
+        adapter.submitList(rows) {
+            if (flipped) results.scrollToPosition(0)
+        }
     }
 
     private fun onRowClick(row: SearchRow) {

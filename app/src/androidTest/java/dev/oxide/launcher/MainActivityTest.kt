@@ -11,6 +11,7 @@ import android.content.pm.LauncherApps
 import android.net.Uri
 import android.os.SystemClock
 import android.view.View
+import android.view.WindowManager
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -40,6 +41,7 @@ import org.hamcrest.Matchers.allOf
 import org.hamcrest.Matchers.containsString
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -245,10 +247,42 @@ class MainActivityTest {
     }
 
     @Test
+    fun the_keyboard_does_not_cover_the_app_list_on_arrival() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val state = activity.window.attributes.softInputMode and
+                    WindowManager.LayoutParams.SOFT_INPUT_MASK_STATE
+                assertEquals(
+                    "the IME must wait for a tap on the search box",
+                    WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN,
+                    state,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun the_app_list_scrolls_top_to_bottom_but_results_stack_upward() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitForRows(scenario, minimum = 2)
+            scenario.onActivity { activity ->
+                val manager = activity.findViewById<RecyclerView>(R.id.results)
+                    .layoutManager as LinearLayoutManager
+                assertFalse("the app list must read top to bottom", manager.reverseLayout)
+            }
+            onView(withId(R.id.search)).perform(replaceText("a"))
+            waitForReverseLayout(scenario, stacked = true)
+            onView(withId(R.id.search)).perform(replaceText(""))
+            waitForReverseLayout(scenario, stacked = false)
+        }
+    }
+
+    @Test
     fun search_box_sits_below_the_results_and_the_best_row_is_nearest() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitForRows(scenario, minimum = 2)
-            waitForLaidOutRow(scenario)
+            onView(withId(R.id.search)).perform(replaceText("a"))
+            waitForStackedResults(scenario)
             scenario.onActivity { activity ->
                 val list = activity.findViewById<RecyclerView>(R.id.results)
                 val field = activity.findViewById<View>(R.id.search)
@@ -266,8 +300,11 @@ class MainActivityTest {
                     "the best row must be laid out"
                 }
                 val bestLocation = IntArray(2).also(best::getLocationOnScreen)
+                val detail = "listAt=${listLocation[1]} h=${list.height} " +
+                    "pad=${list.paddingBottom} reverse=${manager.reverseLayout} " +
+                    "row=${best.top}..${best.bottom} screen=${bestLocation[1]}"
                 assertEquals(
-                    "position 0 must sit against the search box",
+                    "position 0 must sit against the search box: $detail",
                     (listLocation[1] + list.height - list.paddingBottom).toDouble(),
                     (bestLocation[1] + best.height).toDouble(),
                     16.0,
@@ -308,6 +345,59 @@ class MainActivityTest {
             Thread.sleep(50)
         }
         fail("row $position was not laid out")
+    }
+
+    /** Waits until the list direction matches the query and the layout settled. */
+    private fun waitForReverseLayout(
+        scenario: ActivityScenario<MainActivity>,
+        stacked: Boolean,
+    ) {
+        val deadline = SystemClock.uptimeMillis() + 10_000
+        while (SystemClock.uptimeMillis() < deadline) {
+            var settled = false
+            scenario.onActivity { activity ->
+                val list = activity.findViewById<RecyclerView>(R.id.results)
+                val manager = list.layoutManager as LinearLayoutManager
+                settled = manager.reverseLayout == stacked && !list.isLayoutRequested
+            }
+            if (settled) return
+            Thread.sleep(50)
+        }
+        fail("the list never settled into the expected direction")
+    }
+
+    /**
+     * Waits until the ranked results have flipped upward and row 0 rests on the
+     * search box. The flip and the diff both settle a frame or two after the
+     * text change, so reading the geometry too early sees the old app list.
+     */
+    private fun waitForStackedResults(scenario: ActivityScenario<MainActivity>) {
+        val deadline = SystemClock.uptimeMillis() + 10_000
+        while (SystemClock.uptimeMillis() < deadline) {
+            var settled = false
+            scenario.onActivity { activity ->
+                val list = activity.findViewById<RecyclerView>(R.id.results)
+                val manager = list.layoutManager as LinearLayoutManager
+                val row = manager.findViewByPosition(0)
+                settled = manager.reverseLayout &&
+                    !list.isLayoutRequested &&
+                    row != null &&
+                    row.height > 0 &&
+                    kotlin.math.abs(row.bottom - (list.height - list.paddingBottom)) <= 16
+            }
+            if (settled) return
+            Thread.sleep(50)
+        }
+        var detail = ""
+        scenario.onActivity { activity ->
+            val list = activity.findViewById<RecyclerView>(R.id.results)
+            val manager = list.layoutManager as LinearLayoutManager
+            val row = manager.findViewByPosition(0)
+            detail = "height=${list.height} paddingBottom=${list.paddingBottom} " +
+                "reverse=${manager.reverseLayout} requested=${list.isLayoutRequested} " +
+                "row=${row?.let { "${it.top}..${it.bottom}" }}"
+        }
+        fail("the results never stacked onto the search box: $detail")
     }
 
     private fun waitForRows(scenario: ActivityScenario<MainActivity>, minimum: Int) {

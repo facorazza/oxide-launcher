@@ -2,8 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!--
-      No INTERNET permission, ever. No QUERY_ALL_PACKAGES: a HOME app sees
-      launchable activities through LauncherApps. See plan.md section 4.
+      No INTERNET permission, ever. No QUERY_ALL_PACKAGES: the <queries> below
+      make only launchable activities visible to LauncherApps. See plan.md
+      section 4.
     -->
     <!--
       Opt-in contact search. Requested at runtime only when the user turns the
@@ -12,6 +13,16 @@
     <uses-permission android:name="android.permission.READ_CONTACTS" />
 
     <queries>
+        <!--
+          Package visibility. LauncherApps is subject to the same filtering as
+          every other API (the HOME role alone does not exempt it), so declare
+          the launchable activities we must enumerate. This is narrower than
+          QUERY_ALL_PACKAGES: it exposes only MAIN/LAUNCHER apps.
+        -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="https" />
