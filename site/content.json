@@ -3,9 +3,9 @@
   "repo": "https://github.com/OWNER/oxide-launcher",
   "hero": {
     "eyebrow": "Android {{min_android}}+ · GPL-3.0-or-later · no account",
-    "title_before": "A home screen that",
-    "title_mark": "opens no sockets",
-    "lede": "Oxide is a small Android launcher built around one search box. Fuzzy app search, frecency ranking and a local calculator answer in milliseconds. History and settings stay in app-private files, and the APK does not request the INTERNET permission at all.",
+    "title_before": "Fast and private",
+    "title_mark": "by design",
+    "lede": "Oxide is a small Android launcher built around one search box. Fuzzy app search, frecency ranking and a local calculator answer in milliseconds. Everything runs on the device: history and settings stay in app-private files, and the APK does not request the INTERNET permission at all.",
     "note": "Signed APK · about 1 MB · no telemetry, no ads, no bundled web view",
     "image": {
       "src": "assets/screens/home.png",
