@@ -22,78 +22,18 @@
             style="@style/SettingsSection"
             android:text="@string/settings_section_search" />
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="@string/settings_search_engine"
-            android:textColor="@android:color/white"
-            android:textSize="18sp" />
-
-        <Spinner
-            android:id="@+id/search_engine"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp" />
-
         <LinearLayout
-            android:id="@+id/search_url_group"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical">
+            android:id="@+id/web_search_settings"
+            style="@style/SettingsLinkRow">
 
             <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:text="@string/settings_search_url"
-                android:textColor="@android:color/white"
-                android:textSize="18sp" />
-
-            <EditText
-                android:id="@+id/search_url"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:hint="@string/settings_search_url_hint"
-                android:imeOptions="actionDone"
-                android:importantForAutofill="no"
-                android:inputType="textUri"
-                android:maxLines="1"
-                android:textColor="@android:color/white"
-                android:textColorHint="#99FFFFFF" />
+                style="@style/SettingsLinkTitle"
+                android:text="@string/settings_web_search_open" />
 
             <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/settings_search_url_summary"
-                android:textColor="#B3FFFFFF"
-                android:textSize="14sp" />
-
-            <TextView
-                android:id="@+id/search_url_error"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:accessibilityLiveRegion="polite"
-                android:textColor="#FFFF6E6E"
-                android:textSize="14sp"
-                android:visibility="gone" />
+                style="@style/SettingsSummary"
+                android:text="@string/settings_web_search_open_summary" />
         </LinearLayout>
-
-        <Switch
-            android:id="@+id/web_search"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="@string/settings_web_search"
-            android:textColor="@android:color/white" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/settings_web_search_summary"
-            android:textColor="#B3FFFFFF"
-            android:textSize="14sp" />
 
         <TextView
             style="@style/SettingsSection"
@@ -107,11 +47,8 @@
             android:textColor="@android:color/white" />
 
         <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/settings_calculator_summary"
-            android:textColor="#B3FFFFFF"
-            android:textSize="14sp" />
+            style="@style/SettingsSummary"
+            android:text="@string/settings_calculator_summary" />
 
         <Switch
             android:id="@+id/contacts"
@@ -122,82 +59,41 @@
             android:textColor="@android:color/white" />
 
         <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/settings_contacts_summary"
-            android:textColor="#B3FFFFFF"
-            android:textSize="14sp" />
+            style="@style/SettingsSummary"
+            android:text="@string/settings_contacts_summary" />
 
         <TextView
             style="@style/SettingsSection"
             android:text="@string/settings_section_favourites" />
 
-        <Switch
-            android:id="@+id/favourites_by_usage"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/settings_favourites_usage"
-            android:textColor="@android:color/white" />
+        <LinearLayout
+            android:id="@+id/favourites_settings"
+            style="@style/SettingsLinkRow">
 
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/settings_favourites_usage_summary"
-            android:textColor="#B3FFFFFF"
-            android:textSize="14sp" />
+            <TextView
+                style="@style/SettingsLinkTitle"
+                android:text="@string/settings_favourites_open" />
 
-        <Switch
-            android:id="@+id/right_handed"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="@string/settings_right_handed"
-            android:textColor="@android:color/white" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/settings_right_handed_summary"
-            android:textColor="#B3FFFFFF"
-            android:textSize="14sp" />
-
-        <Switch
-            android:id="@+id/favourites_while_searching"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="@string/settings_favourites_while_searching"
-            android:textColor="@android:color/white" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/settings_favourites_while_searching_summary"
-            android:textColor="#B3FFFFFF"
-            android:textSize="14sp" />
+            <TextView
+                style="@style/SettingsSummary"
+                android:text="@string/settings_favourites_open_summary" />
+        </LinearLayout>
 
         <TextView
             style="@style/SettingsSection"
             android:text="@string/settings_section_clock" />
 
-        <TextView
+        <LinearLayout
             android:id="@+id/clock_settings"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:background="?android:attr/selectableItemBackground"
-            android:clickable="true"
-            android:focusable="true"
-            android:paddingVertical="12dp"
-            android:text="@string/settings_clock_open"
-            android:textColor="@android:color/white"
-            android:textSize="18sp" />
+            style="@style/SettingsLinkRow">
 
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/settings_clock_open_summary"
-            android:textColor="#B3FFFFFF"
-            android:textSize="14sp" />
+            <TextView
+                style="@style/SettingsLinkTitle"
+                android:text="@string/settings_clock_open" />
+
+            <TextView
+                style="@style/SettingsSummary"
+                android:text="@string/settings_clock_open_summary" />
+        </LinearLayout>
     </LinearLayout>
 </ScrollView>

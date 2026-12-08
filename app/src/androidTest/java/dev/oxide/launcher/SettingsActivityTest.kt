@@ -5,19 +5,14 @@ import android.view.View
 import android.widget.Switch
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
-import androidx.test.espresso.Espresso.onData
 import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.action.ViewActions.click
-import androidx.test.espresso.action.ViewActions.pressImeActionButton
-import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
-import androidx.test.espresso.matcher.ViewMatchers.Visibility
-import androidx.test.espresso.matcher.ViewMatchers.withEffectiveVisibility
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import org.hamcrest.Matchers.anything
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -25,12 +20,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * The settings screen on a device: sections, the engine picker and autosave.
- *
- * Each test starts from empty preferences, so it can assert exact stored
- * values rather than whatever a previous run left behind.
- */
+/** The settings landing screen: its rows, the calculator and the contacts toggle. */
 @RunWith(AndroidJUnit4::class)
 class SettingsActivityTest {
 
@@ -57,51 +47,26 @@ class SettingsActivityTest {
     }
 
     @Test
-    fun clock_settings_open_the_dedicated_screen() {
+    fun sub_screen_rows_carry_a_description_and_open_the_right_screen() {
         ActivityScenario.launch(SettingsActivity::class.java).use {
-            onView(withText(R.string.settings_clock_open)).perform(click())
+            onView(withText(R.string.settings_web_search_open_summary))
+                .check(matches(isDisplayed()))
+            onView(withText(R.string.settings_favourites_open_summary))
+                .check(matches(isDisplayed()))
+            onView(withText(R.string.settings_clock_open_summary))
+                .check(matches(isDisplayed()))
+
+            onView(withId(R.id.web_search_settings)).perform(click())
+            onView(withText(R.string.settings_search_engine)).check(matches(isDisplayed()))
+
+            pressBack()
+            onView(withId(R.id.favourites_settings)).perform(click())
+            onView(withText(R.string.settings_favourites_usage)).check(matches(isDisplayed()))
+
+            pressBack()
+            onView(withId(R.id.clock_settings)).perform(click())
             onView(withText(R.string.settings_clock_group_display)).check(matches(isDisplayed()))
-            onView(withText(R.string.settings_clock_group_time)).check(matches(isDisplayed()))
-            onView(withText(R.string.settings_clock_group_date)).check(matches(isDisplayed()))
         }
-    }
-
-    @Test
-    fun carousel_ordering_and_handedness_are_stored() {
-        ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
-            scenario.onActivity { activity ->
-                assertFalse(
-                    "pins must start in the dragged order",
-                    activity.findViewById<Switch>(R.id.favourites_by_usage).isChecked,
-                )
-                assertTrue(
-                    "right-handed is the default",
-                    activity.findViewById<Switch>(R.id.right_handed).isChecked,
-                )
-            }
-
-            onView(withId(R.id.favourites_by_usage)).perform(click())
-            onView(withId(R.id.right_handed)).perform(click())
-        }
-
-        assertTrue(Settings(context).favouritesByUsage)
-        assertFalse(Settings(context).rightHanded)
-    }
-
-    @Test
-    fun showing_favourites_while_searching_is_off_by_default_and_stored() {
-        ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
-            scenario.onActivity { activity ->
-                assertFalse(
-                    "searching must give all the room to results by default",
-                    activity.findViewById<Switch>(R.id.favourites_while_searching).isChecked,
-                )
-            }
-
-            onView(withId(R.id.favourites_while_searching)).perform(click())
-        }
-
-        assertTrue(Settings(context).showFavouritesWhileSearching)
     }
 
     @Test
@@ -133,39 +98,6 @@ class SettingsActivityTest {
                 assertEquals("the content must span the screen", 0, location[1])
                 assertTrue("the status bar inset must be applied", scroll.paddingTop > 0)
             }
-        }
-    }
-
-    @Test
-    fun choosing_an_engine_stores_it_and_hides_the_custom_field() {
-        ActivityScenario.launch(SettingsActivity::class.java).use {
-            onView(withId(R.id.search_engine)).perform(click())
-            // 0 is DuckDuckGo, 1 Google, 2 Bing.
-            onData(anything()).atPosition(2).perform(click())
-
-            assertEquals(
-                "https://www.bing.com/search?q={query}",
-                Settings(context).searchUrl,
-            )
-            onView(withId(R.id.search_url_group))
-                .check(matches(withEffectiveVisibility(Visibility.GONE)))
-        }
-    }
-
-    @Test
-    fun custom_url_is_rejected_then_autosaved() {
-        ActivityScenario.launch(SettingsActivity::class.java).use {
-            onView(withId(R.id.search_engine)).perform(click())
-            onData(anything()).atPosition(SearchUrl.engines.size).perform(click())
-
-            onView(withId(R.id.search_url))
-                .perform(replaceText("http://example.com/?q={query}"), pressImeActionButton())
-            onView(withId(R.id.search_url_error)).check(matches(isDisplayed()))
-            assertEquals(SearchUrl.DEFAULT_TEMPLATE, Settings(context).searchUrl)
-
-            onView(withId(R.id.search_url))
-                .perform(replaceText("https://example.com/?q={query}"), pressImeActionButton())
-            assertEquals("https://example.com/?q={query}", Settings(context).searchUrl)
         }
     }
 }

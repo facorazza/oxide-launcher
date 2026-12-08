@@ -66,6 +66,18 @@
             android:theme="@style/Theme.Launcher.Settings" />
 
         <activity
+            android:name=".WebSearchSettingsActivity"
+            android:exported="false"
+            android:label="@string/settings_web_search_open"
+            android:theme="@style/Theme.Launcher.Settings" />
+
+        <activity
+            android:name=".FavouritesSettingsActivity"
+            android:exported="false"
+            android:label="@string/settings_favourites_open"
+            android:theme="@style/Theme.Launcher.Settings" />
+
+        <activity
             android:name=".ClockSettingsActivity"
             android:exported="false"
             android:label="@string/settings_clock_open"

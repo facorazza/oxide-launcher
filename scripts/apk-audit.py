@@ -32,6 +32,8 @@ EXPECTED_ACTIVITIES = {
     "dev.oxide.launcher.MainActivity": True,
     "dev.oxide.launcher.SettingsActivity": False,
     "dev.oxide.launcher.ClockSettingsActivity": False,
+    "dev.oxide.launcher.WebSearchSettingsActivity": False,
+    "dev.oxide.launcher.FavouritesSettingsActivity": False,
 }
 
 # component -> (exported, required permission)

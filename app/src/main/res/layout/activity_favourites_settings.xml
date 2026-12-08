@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/favourites_settings_scroll"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="@dimen/settings_padding">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/settings_favourites_open"
+            android:textColor="@android:color/white"
+            android:textSize="24sp" />
+
+        <TextView
+            style="@style/SettingsSection"
+            android:text="@string/settings_section_favourites" />
+
+        <Switch
+            android:id="@+id/favourites_by_usage"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/settings_favourites_usage"
+            android:textColor="@android:color/white" />
+
+        <TextView
+            style="@style/SettingsSummary"
+            android:text="@string/settings_favourites_usage_summary" />
+
+        <Switch
+            android:id="@+id/right_handed"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/settings_right_handed"
+            android:textColor="@android:color/white" />
+
+        <TextView
+            style="@style/SettingsSummary"
+            android:text="@string/settings_right_handed_summary" />
+
+        <Switch
+            android:id="@+id/favourites_while_searching"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/settings_favourites_while_searching"
+            android:textColor="@android:color/white" />
+
+        <TextView
+            style="@style/SettingsSummary"
+            android:text="@string/settings_favourites_while_searching_summary" />
+    </LinearLayout>
+</ScrollView>

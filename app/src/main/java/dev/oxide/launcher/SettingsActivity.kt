@@ -6,34 +6,15 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.View
-import android.view.inputmethod.EditorInfo
-import android.widget.AdapterView
-import android.widget.ArrayAdapter
-import android.widget.EditText
-import android.widget.Spinner
 import android.widget.Switch
-import android.widget.TextView
 import android.widget.Toast
-import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.widget.doAfterTextChanged
 
-/**
- * The settings screen (plan.md section 6).
- *
- * Grouped into sections, and every control writes straight to [Settings]: there
- * is no Save button and no in-memory state to lose. A custom search URL is
- * validated before it is stored, and the last valid template stays active.
- */
+/** The settings landing screen: results, contacts and links to the sub-screens. */
 class SettingsActivity : Activity() {
 
     private lateinit var settings: Settings
-    private lateinit var searchUrl: EditText
-    private lateinit var searchUrlError: TextView
-    private lateinit var searchUrlGroup: View
     private lateinit var contacts: Switch
-    private var customSearch = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,96 +22,24 @@ class SettingsActivity : Activity() {
         // explicitly so the manual inset handling below is correct on 13/14 too.
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_settings)
-        applySystemBarInsets()
+        applySettingsInsets(R.id.settings_scroll)
 
         settings = Settings(this)
-        searchUrl = findViewById(R.id.search_url)
-        searchUrlError = findViewById(R.id.search_url_error)
-        searchUrlGroup = findViewById(R.id.search_url_group)
         contacts = findViewById(R.id.contacts)
 
-        setupSearch()
-        setupResults()
-        setupFavourites()
-        setupContacts()
-
-        findViewById<View>(R.id.clock_settings).setOnClickListener {
-            startActivity(Intent(this, ClockSettingsActivity::class.java))
-        }
-    }
-
-    private fun setupSearch() {
-        val spinner = findViewById<Spinner>(R.id.search_engine)
-        val labels = SearchUrl.engines.map { it.label } + getString(R.string.settings_engine_custom)
-        spinner.adapter = ArrayAdapter(
-            this,
-            android.R.layout.simple_spinner_dropdown_item,
-            labels,
-        )
-
-        val selected = SearchUrl.engines.indexOfFirst { it.template == settings.searchUrl }
-        val custom = selected < 0
-        spinner.setSelection(if (custom) SearchUrl.engines.size else selected, false)
-        searchUrl.setText(settings.searchUrl)
-        setCustomSearch(custom)
-
-        // Set after the initial selection so opening the screen never rewrites
-        // the stored template.
-        spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(
-                parent: AdapterView<*>?,
-                view: View?,
-                position: Int,
-                id: Long,
-            ) {
-                if (position == SearchUrl.engines.size) {
-                    setCustomSearch(true)
-                    searchUrl.requestFocus()
-                    return
-                }
-                val template = SearchUrl.engines[position].template
-                settings.setSearchUrl(template)
-                searchUrl.setText(template)
-                setCustomSearch(false)
-                showSearchUrlError(null)
-            }
-
-            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
-        }
-
-        searchUrl.doAfterTextChanged { showSearchUrlError(null) }
-        searchUrl.setOnEditorActionListener { _, actionId, _ ->
-            if (actionId == EditorInfo.IME_ACTION_DONE) {
-                saveSearchUrl()
-                true
-            } else {
-                false
-            }
-        }
-        searchUrl.setOnFocusChangeListener { _, hasFocus ->
-            if (!hasFocus) saveSearchUrl()
-        }
-
-        bindSwitch(R.id.web_search, settings.webSearchEnabled) {
-            settings.webSearchEnabled = it
-        }
-    }
-
-    private fun setupResults() {
         bindSwitch(R.id.calculator, settings.calculatorEnabled) {
             settings.calculatorEnabled = it
         }
+        setupContacts()
+
+        linkTo(R.id.web_search_settings, WebSearchSettingsActivity::class.java)
+        linkTo(R.id.favourites_settings, FavouritesSettingsActivity::class.java)
+        linkTo(R.id.clock_settings, ClockSettingsActivity::class.java)
     }
 
-    private fun setupFavourites() {
-        bindSwitch(R.id.favourites_by_usage, settings.favouritesByUsage) {
-            settings.favouritesByUsage = it
-        }
-        bindSwitch(R.id.right_handed, settings.rightHanded) {
-            settings.rightHanded = it
-        }
-        bindSwitch(R.id.favourites_while_searching, settings.showFavouritesWhileSearching) {
-            settings.showFavouritesWhileSearching = it
+    private fun linkTo(id: Int, destination: Class<out Activity>) {
+        findViewById<View>(id).setOnClickListener {
+            startActivity(Intent(this, destination))
         }
     }
 
@@ -150,47 +59,6 @@ class SettingsActivity : Activity() {
                 }
             }
         }
-    }
-
-    /** Autosave: leaving the field, pressing Done or leaving the screen commits. */
-    private fun saveSearchUrl() {
-        if (!customSearch) return
-        val template = searchUrl.text.toString().trim()
-        if (!settings.setSearchUrl(template)) {
-            showSearchUrlError(getString(R.string.settings_search_url_invalid))
-            return
-        }
-        searchUrl.setText(template)
-        showSearchUrlError(null)
-    }
-
-    private fun setCustomSearch(custom: Boolean) {
-        customSearch = custom
-        searchUrlGroup.visibility = if (custom) View.VISIBLE else View.GONE
-    }
-
-    override fun onPause() {
-        saveSearchUrl()
-        super.onPause()
-    }
-
-    private fun showSearchUrlError(message: String?) {
-        if (message == null) {
-            searchUrlError.visibility = View.GONE
-            return
-        }
-        searchUrlError.text = message
-        searchUrlError.visibility = View.VISIBLE
-    }
-
-    private fun applySystemBarInsets() {
-        val scroll = findViewById<View>(R.id.settings_scroll)
-        ViewCompat.setOnApplyWindowInsetsListener(scroll) { view, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            view.setPadding(0, bars.top, 0, bars.bottom)
-            insets
-        }
-        ViewCompat.requestApplyInsets(scroll)
     }
 
     private fun hasContactsPermission(): Boolean =

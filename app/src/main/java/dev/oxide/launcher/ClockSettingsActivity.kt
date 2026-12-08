@@ -2,10 +2,7 @@ package dev.oxide.launcher
 
 import android.app.Activity
 import android.os.Bundle
-import android.view.View
-import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
 
 /** The clock's own settings screen, reached from Settings. */
 class ClockSettingsActivity : Activity() {
@@ -16,7 +13,7 @@ class ClockSettingsActivity : Activity() {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_clock_settings)
-        applySystemBarInsets()
+        applySettingsInsets(R.id.clock_settings_scroll)
         settings = Settings(this)
 
         bindSwitch(R.id.clock_enabled, settings.clockEnabled) {
@@ -40,15 +37,5 @@ class ClockSettingsActivity : Activity() {
         bindSpinner(R.id.clock_date_format, enumValues<ClockDateStyle>(), settings.clockDateStyle) {
             settings.clockDateStyle = it
         }
-    }
-
-    private fun applySystemBarInsets() {
-        val scroll = findViewById<View>(R.id.clock_settings_scroll)
-        ViewCompat.setOnApplyWindowInsetsListener(scroll) { view, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            view.setPadding(0, bars.top, 0, bars.bottom)
-            insets
-        }
-        ViewCompat.requestApplyInsets(scroll)
     }
 }
