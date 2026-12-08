@@ -56,7 +56,7 @@ F-Droid picks them up at the build commit. The build recipe lives in
 
 - check out the release tag and build from the repository root with Gradle;
 - provide Rust `stable` and `cargo-ndk` (the Gradle build runs `cargo ndk` and
-  the `bindgen` binary), plus NDK 27.1 and build-tools 35.0.0;
+  the `bindgen` binary), plus NDK 27.1 and build-tools 36.0.0;
 - use `assembleRelease` and take `app/build/outputs/apk/release/*.apk`.
 
 A starting point (validate it in a merge request against fdroiddata; the

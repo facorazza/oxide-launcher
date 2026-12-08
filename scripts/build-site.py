@@ -41,7 +41,7 @@ LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 # Marketing names for the API levels the app can target. minSdk comes from
 # Gradle; a new API level without an entry fails the build rather than
 # rendering "Android 37+".
-ANDROID_NAMES = {33: "13", 34: "14", 35: "15", 36: "16", 37: "17"}
+ANDROID_NAMES = {29: "10", 33: "13", 34: "14", 35: "15", 36: "16", 37: "17"}
 BLOCK = re.compile(r"\{\{#([\w.]+)\}\}(.*?)\{\{/\1\}\}", re.S)
 VARIABLE = re.compile(r"\{\{([\w.]+)\}\}")
 COLOR = re.compile(r"^#[0-9a-f]{6}$")

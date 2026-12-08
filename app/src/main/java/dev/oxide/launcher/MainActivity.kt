@@ -1,6 +1,7 @@
 package dev.oxide.launcher
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.ActivityManager
 import android.app.AlertDialog
@@ -11,6 +12,7 @@ import android.content.Intent
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.database.ContentObserver
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -113,8 +115,9 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Target SDK 35 only enforces edge-to-edge on Android 15+. Ask for it
-        // explicitly so the manual inset handling below is correct on 13/14 too.
+        // Edge-to-edge is enforced from Android 15 for targetSdk 35 and up. Ask
+        // for it explicitly so the manual inset handling below is correct on
+        // 10 through 16 too.
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_main)
 
@@ -170,13 +173,15 @@ class MainActivity : Activity() {
         applySystemBarInsets()
         // Arrive on the app list, not on half a screen of keyboard: the box
         // keeps focus (hardware keyboards and type-to-search still work) but
-        // the IME opens when the box is tapped. The window stays edge-to-edge
-        // and the IME inset lifts the search box, so do not let the system
-        // resize or pan it. setSoftInputMode replaces the whole mode, so keep
-        // this explicit and mirror adjustNothing in the manifest.
+        // the IME opens when the box is tapped. From API 30 the window stays
+        // edge-to-edge and the IME inset lifts the search box, so do not let
+        // the system resize or pan it. Below 30 androidx reports the IME inset
+        // only when the window is allowed to resize, so ask for adjustResize
+        // there; the same inset listener then lifts the box above the keyboard.
+        // setSoftInputMode replaces the whole mode, so keep this explicit and
+        // mirror adjustNothing in the manifest for the API 30+ path.
         window.setSoftInputMode(
-            WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN or
-                WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING,
+            WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN or softInputAdjust(),
         )
         field.requestFocus()
         clockHandler.post(clockTick)
@@ -208,16 +213,30 @@ class MainActivity : Activity() {
     }
 
     private fun registerBackHandler() {
-        onBackInvokedDispatcher.registerOnBackInvokedCallback(
-            OnBackInvokedDispatcher.PRIORITY_DEFAULT,
-        ) { resetQuery() }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+            ) { resetQuery() }
+        }
     }
 
     /**
-     * The window is edge-to-edge on targetSdk 35, so inset the content below the
-     * status bar and above the navigation bar ourselves. The search box lives at
-     * the bottom, so the keyboard inset has to lift it too: the window is not
-     * resized by the IME (adjustNothing), so the inset is the only mechanism.
+     * Back before API 33 has no [OnBackInvokedDispatcher]. Treat it as "go
+     * home": clear the query and stay, never finish the launcher. Lint only
+     * sees the deprecated override; the API 33+ path is registered above.
+     */
+    @SuppressLint("GestureBackNavigation")
+    @Suppress("OVERRIDE_DEPRECATION")
+    override fun onBackPressed() {
+        resetQuery()
+    }
+
+    /**
+     * The window is edge-to-edge, so inset the content below the status bar and
+     * above the navigation bar ourselves. The search box lives at the bottom,
+     * so the keyboard inset has to lift it too: from API 30 the window is not
+     * resized by the IME (adjustNothing), and below 30 the resize surfaces the
+     * IME inset instead. Either way the inset is what moves the box.
      */
     private fun applySystemBarInsets() {
         val root = findViewById<View>(R.id.root)
@@ -229,6 +248,20 @@ class MainActivity : Activity() {
         }
         ViewCompat.requestApplyInsets(root)
     }
+
+    /**
+     * From API 30 the IME inset lifts the box and the window must not resize;
+     * below 30 androidx only reports the IME inset when the window may resize.
+     * `adjustResize` is deprecated from API 30, so it is only used on the old
+     * path.
+     */
+    @Suppress("DEPRECATION")
+    private fun softInputAdjust(): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+        } else {
+            WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+        }
 
     private fun resetQuery() {
         field.text.clear()

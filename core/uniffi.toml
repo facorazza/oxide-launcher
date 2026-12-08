@@ -1,0 +1,7 @@
+# The JNI Kotlin backend's default cleaner is java.lang.ref.Cleaner, which
+# Android only ships from API 33. The launcher supports Android 10 (API 29), so
+# ask for the built-in PhantomReference cleaner instead: it uses java.lang.ref
+# types every Android release has, at the cost of a volatile write where the
+# generated code would otherwise call Reference.reachabilityFence (API 28).
+[bindings.kotlin]
+java_8_compatible = true

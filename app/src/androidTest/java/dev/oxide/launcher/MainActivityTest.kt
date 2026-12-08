@@ -25,6 +25,7 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.UiController
 import androidx.test.espresso.ViewAction
 import androidx.test.espresso.action.ViewActions.click
@@ -462,6 +463,21 @@ class MainActivityTest {
                     WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN,
                     state,
                 )
+            }
+        }
+    }
+
+    @Test
+    fun back_clears_the_query_and_stays_home() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            showAppList(scenario, minimum = 1)
+            pressBack()
+            onView(withId(R.id.search)).check(matches(withText("")))
+            // A second back on the empty query must still not leave the home
+            // screen: the launcher never finishes on back.
+            pressBack()
+            scenario.onActivity { activity ->
+                assertFalse("back must not finish the launcher", activity.isFinishing)
             }
         }
     }
