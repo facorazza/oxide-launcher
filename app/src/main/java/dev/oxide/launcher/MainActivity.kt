@@ -332,6 +332,12 @@ class MainActivity : Activity() {
         val searching = query.isNotBlank()
         val rows = ArrayList<SearchRow>(if (searching) LIMIT.toInt() + 2 else 0)
         if (searching) {
+            // A typed address is a destination, not a search: show it first
+            // (nearest the thumb) and skip the search-engine row.
+            val direct = SearchUrl.directLink(query.trim())
+            if (direct != null && webSearchAvailable) {
+                rows += SearchRow.OpenUrl(direct)
+            }
             if (settings.calculatorEnabled) {
                 CoreHolder.core.calculate(query)?.let { rows += SearchRow.Calc(query.trim(), it) }
             }
@@ -343,7 +349,7 @@ class MainActivity : Activity() {
                     else -> SearchRow.App(entry)
                 }
             }
-            if (webSearchAvailable && settings.webSearchEnabled) {
+            if (direct == null && webSearchAvailable && settings.webSearchEnabled) {
                 rows += SearchRow.WebSearch(query.trim())
             }
         }
@@ -538,6 +544,11 @@ class MainActivity : Activity() {
             is SearchRow.WebSearch -> {
                 if (!WebSearch.open(this, row.query, settings.searchUrl)) {
                     Toast.makeText(this, R.string.search_unavailable, Toast.LENGTH_SHORT).show()
+                }
+            }
+            is SearchRow.OpenUrl -> {
+                if (!WebSearch.openUrl(this, row.url)) {
+                    Toast.makeText(this, R.string.link_unavailable, Toast.LENGTH_SHORT).show()
                 }
             }
         }

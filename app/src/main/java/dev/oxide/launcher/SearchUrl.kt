@@ -63,4 +63,22 @@ internal object SearchUrl {
      */
     fun apply(template: String, encodedQuery: String): String =
         template.replace(PLACEHOLDER, encodedQuery)
+
+    /**
+     * [query] itself when it is a full `http`/`https` URL, so a typed address
+     * can bypass the search engine. Null for anything else: a bare host, a
+     * non-web scheme, whitespace, embedded credentials or a missing host.
+     */
+    fun directLink(query: String): String? {
+        if (query.any { it <= ' ' || it == '\u007f' }) return null
+        val uri = runCatching { URI(query) }.getOrNull() ?: return null
+        val scheme = uri.scheme ?: return null
+        val web = scheme.equals("http", ignoreCase = true) ||
+            scheme.equals("https", ignoreCase = true)
+        if (!web) return null
+        // A userinfo segment hides the real host in the address bar, so it is
+        // refused here just as it is in the search template.
+        if (uri.rawUserInfo != null) return null
+        return if (!uri.host.isNullOrEmpty()) query else null
+    }
 }

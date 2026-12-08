@@ -214,6 +214,32 @@ class MainActivityTest {
     }
 
     @Test
+    fun a_typed_url_opens_directly_instead_of_searching() {
+        val url = "https://example.com/path?x=1"
+        intending(hasAction(Intent.ACTION_VIEW))
+            .respondWith(ActivityResult(Activity.RESULT_OK, null))
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            onView(withId(R.id.search))
+                .perform(replaceText(url), closeSoftKeyboard())
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            // The search row is replaced, not added: the browser gets the
+            // address itself rather than a search URL containing it.
+            onView(withText(context.getString(R.string.search_web, url)))
+                .check(doesNotExist())
+            val row = context.getString(R.string.open_link, url)
+            onView(withText(row)).check(matches(isDisplayed())).perform(click())
+        }
+
+        intended(
+            allOf(
+                hasAction(Intent.ACTION_VIEW),
+                hasData(Uri.parse(url)),
+            ),
+        )
+    }
+
+    @Test
     fun content_is_edge_to_edge_and_the_bars_are_inset_once() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitForIndex()

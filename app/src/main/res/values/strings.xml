@@ -2,7 +2,9 @@
     <string name="app_name">Oxide Launcher</string>
     <string name="search_hint">Search</string>
     <string name="search_web">Search the web for \u201c%1$s\u201d</string>
+    <string name="open_link">Open %1$s</string>
     <string name="search_unavailable">No app can handle a web search</string>
+    <string name="link_unavailable">No app can open the link</string>
     <string name="calc_result">%1$s = %2$s</string>
     <string name="calc_copied">Copied %1$s</string>
 

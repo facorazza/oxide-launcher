@@ -79,6 +79,12 @@ class SearchAdapter(
                     icon.setImageDrawable(null)
                     itemView.tag = null
                 }
+                is SearchRow.OpenUrl -> {
+                    label.text = itemView.context.getString(R.string.open_link, row.url)
+                    icon.visibility = View.GONE
+                    icon.setImageDrawable(null)
+                    itemView.tag = null
+                }
             }
         }
     }
@@ -91,6 +97,7 @@ class SearchAdapter(
                 oldItem.entry.id == newItem.entry.id
             oldItem is SearchRow.Calc && newItem is SearchRow.Calc -> true
             oldItem is SearchRow.WebSearch && newItem is SearchRow.WebSearch -> true
+            oldItem is SearchRow.OpenUrl && newItem is SearchRow.OpenUrl -> true
             else -> false
         }
 

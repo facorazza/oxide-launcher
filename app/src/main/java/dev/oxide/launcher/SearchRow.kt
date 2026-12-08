@@ -15,4 +15,7 @@ sealed interface SearchRow {
 
     /** The always-present web-search row for a non-empty query. */
     data class WebSearch(val query: String) : SearchRow
+
+    /** A full http(s) URL typed in the box; tapping opens it directly. */
+    data class OpenUrl(val url: String) : SearchRow
 }

@@ -2,6 +2,7 @@ package dev.oxide.launcher
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -60,6 +61,47 @@ class SearchUrlTest {
         // A userinfo segment is not needed for a search template and would show
         // up in the browser's address bar.
         assertFalse(SearchUrl.isValid("https://user:pass@example.com/?q={query}"))
+    }
+
+    @Test
+    fun treats_a_full_http_or_https_url_as_a_direct_link() {
+        assertEquals("https://example.com", SearchUrl.directLink("https://example.com"))
+        assertEquals(
+            "http://example.com/a?b=c#d",
+            SearchUrl.directLink("http://example.com/a?b=c#d"),
+        )
+        assertEquals(
+            "HTTPS://EXAMPLE.COM/x",
+            SearchUrl.directLink("HTTPS://EXAMPLE.COM/x"),
+        )
+    }
+
+    @Test
+    fun does_not_treat_a_query_as_a_link() {
+        // Bare hosts and words stay searches: deciding whether "example.com"
+        // means a site would need a network lookup for the TLD.
+        assertNull(SearchUrl.directLink("example.com"))
+        assertNull(SearchUrl.directLink("hello world"))
+        assertNull(SearchUrl.directLink("duckduckgo.com/?q=term"))
+        assertNull(SearchUrl.directLink("https://"))
+        assertNull(SearchUrl.directLink("https:///?q=term"))
+        assertNull(SearchUrl.directLink("https://user:pass@example.com"))
+    }
+
+    @Test
+    fun does_not_treat_other_schemes_as_links() {
+        // `javascript:`, `file:`, `intent:` must never reach ACTION_VIEW.
+        assertNull(SearchUrl.directLink("javascript:alert(1)"))
+        assertNull(SearchUrl.directLink("file:///sdcard/x"))
+        assertNull(SearchUrl.directLink("intent://example.com/#Intent;end"))
+        assertNull(SearchUrl.directLink("market://details?id=x"))
+    }
+
+    @Test
+    fun rejects_whitespace_and_control_characters_in_links() {
+        assertNull(SearchUrl.directLink("https://example.com/a b"))
+        assertNull(SearchUrl.directLink("https://example.com/\n"))
+        assertNull(SearchUrl.directLink(" https://example.com"))
     }
 
     @Test

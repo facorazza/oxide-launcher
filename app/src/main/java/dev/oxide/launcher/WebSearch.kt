@@ -41,6 +41,10 @@ object WebSearch {
         return start(activity, systemSearch)
     }
 
+    /** Opens a full URL typed into the box directly, without the template. */
+    fun openUrl(activity: Activity, url: String): Boolean =
+        start(activity, Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+
     private fun start(activity: Activity, intent: Intent): Boolean = try {
         activity.startActivity(intent)
         true
