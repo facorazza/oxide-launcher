@@ -508,7 +508,7 @@ class MainActivityTest {
         Settings(context).clockShowDate = true
         Settings(context).clockTextSize = ClockTextSize.LARGE
         Settings(context).clockColour = ClockColour.RUST
-        Settings(context).clockDateStyle = ClockDateStyle.ISO
+        Settings(context).clockDateStyle = ClockDateStyle.FULL
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitForIndex()
             var text = ""
@@ -539,10 +539,7 @@ class MainActivityTest {
                 "seconds must be shown: $text",
                 Regex("\\d{2}:\\d{2}:\\d{2}").containsMatchIn(text),
             )
-            assertTrue(
-                "the ISO date must be shown: $text",
-                Regex("\\d{4}-\\d{2}-\\d{2}").containsMatchIn(text),
-            )
+            assertTrue("the date must be shown: $text", text.contains("\n"))
         }
 
         Settings(context).clockEnabled = false

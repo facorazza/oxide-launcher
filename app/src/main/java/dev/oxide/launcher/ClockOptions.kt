@@ -1,6 +1,7 @@
 package dev.oxide.launcher
 
 import androidx.annotation.StringRes
+import java.text.DateFormat
 
 /** A setting whose label can be shown directly in a Spinner. */
 interface Labelled {
@@ -20,9 +21,10 @@ enum class ClockColour(val colorRes: Int, @StringRes override val label: Int) : 
     DIM(R.color.clock_dim, R.string.clock_colour_dim),
 }
 
-enum class ClockDateStyle(val pattern: String, @StringRes override val label: Int) : Labelled {
-    DAY_MONTH("d MMM", R.string.clock_date_day_month),
-    WEEKDAY("EEEE, MMM d", R.string.clock_date_weekday),
-    NUMERIC("M/d/yy", R.string.clock_date_numeric),
-    ISO("yyyy-MM-dd", R.string.clock_date_iso),
+/** Locale-aware date styles, ordered from least to most detail. */
+enum class ClockDateStyle(val style: Int, @StringRes override val label: Int) : Labelled {
+    SHORT(DateFormat.SHORT, R.string.clock_date_short),
+    MEDIUM(DateFormat.MEDIUM, R.string.clock_date_medium),
+    LONG(DateFormat.LONG, R.string.clock_date_long),
+    FULL(DateFormat.FULL, R.string.clock_date_full),
 }

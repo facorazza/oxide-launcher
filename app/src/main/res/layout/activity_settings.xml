@@ -180,82 +180,24 @@
             style="@style/SettingsSection"
             android:text="@string/settings_section_clock" />
 
-        <Switch
-            android:id="@+id/clock_enabled"
+        <TextView
+            android:id="@+id/clock_settings"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/settings_clock"
-            android:textColor="@android:color/white" />
+            android:layout_marginTop="8dp"
+            android:background="?android:attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true"
+            android:paddingVertical="12dp"
+            android:text="@string/settings_clock_open"
+            android:textColor="@android:color/white"
+            android:textSize="18sp" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/settings_clock_summary"
+            android:text="@string/settings_clock_open_summary"
             android:textColor="#B3FFFFFF"
             android:textSize="14sp" />
-
-        <Switch
-            android:id="@+id/clock_24_hour"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="@string/settings_clock_24_hour"
-            android:textColor="@android:color/white" />
-
-        <Switch
-            android:id="@+id/clock_show_seconds"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/settings_clock_show_seconds"
-            android:textColor="@android:color/white" />
-
-        <Switch
-            android:id="@+id/clock_show_date"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/settings_clock_show_date"
-            android:textColor="@android:color/white" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="@string/settings_clock_text_size"
-            android:textColor="@android:color/white"
-            android:textSize="18sp" />
-
-        <Spinner
-            android:id="@+id/clock_text_size"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="@string/settings_clock_colour"
-            android:textColor="@android:color/white"
-            android:textSize="18sp" />
-
-        <Spinner
-            android:id="@+id/clock_colour"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="@string/settings_clock_date_format"
-            android:textColor="@android:color/white"
-            android:textSize="18sp" />
-
-        <Spinner
-            android:id="@+id/clock_date_format"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp" />
     </LinearLayout>
 </ScrollView>

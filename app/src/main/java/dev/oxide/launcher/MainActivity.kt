@@ -39,8 +39,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.text.DateFormat
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.util.Date
 import java.util.Locale
 import uniffi.launcher_core.Entry
 import uniffi.launcher_core.Kind
@@ -352,9 +354,10 @@ class MainActivity : Activity() {
             Locale.getDefault(),
         ).format(now)
         clock.text = if (settings.clockShowDate) {
-            val date = DateTimeFormatter
-                .ofPattern(settings.clockDateStyle.pattern, Locale.getDefault())
-                .format(now)
+            val date = DateFormat.getDateInstance(
+                settings.clockDateStyle.style,
+                Locale.getDefault(),
+            ).format(Date())
             "$time\n$date"
         } else {
             time

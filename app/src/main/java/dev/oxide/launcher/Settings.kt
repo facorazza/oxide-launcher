@@ -71,7 +71,7 @@ class Settings(context: Context) {
         set(value) = setEnumPref(KEY_CLOCK_COLOUR, value)
 
     var clockDateStyle: ClockDateStyle
-        get() = enumPref(KEY_CLOCK_DATE_STYLE, ClockDateStyle.WEEKDAY)
+        get() = enumPref(KEY_CLOCK_DATE_STYLE, ClockDateStyle.MEDIUM)
         set(value) = setEnumPref(KEY_CLOCK_DATE_STYLE, value)
 
     /** The configured template, or the default when unset or (defensively) invalid. */

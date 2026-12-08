@@ -39,6 +39,11 @@
     <string name="settings_favourites_while_searching_summary">Keep the pinned carousel visible while you type instead of hiding it to give the results more room.</string>
 
     <string name="settings_section_clock">Clock</string>
+    <string name="settings_clock_open">Clock settings</string>
+    <string name="settings_clock_open_summary">Appearance, time and date</string>
+    <string name="settings_clock_group_display">Display</string>
+    <string name="settings_clock_group_time">Time</string>
+    <string name="settings_clock_group_date">Date</string>
     <string name="settings_clock">Show clock</string>
     <string name="settings_clock_summary">Show the time on the home screen. It hides while you type so the results can use the space.</string>
     <string name="settings_clock_24_hour">24-hour time</string>
@@ -54,8 +59,8 @@
     <string name="clock_colour_white">White</string>
     <string name="clock_colour_rust">Rust</string>
     <string name="clock_colour_dim">Dim</string>
-    <string name="clock_date_day_month">Day and month</string>
-    <string name="clock_date_weekday">Weekday, month and day</string>
-    <string name="clock_date_numeric">Numeric (M/d/yy)</string>
-    <string name="clock_date_iso">ISO (yyyy-MM-dd)</string>
+    <string name="clock_date_short">Short</string>
+    <string name="clock_date_medium">Medium</string>
+    <string name="clock_date_long">Long</string>
+    <string name="clock_date_full">Full</string>
 </resources>

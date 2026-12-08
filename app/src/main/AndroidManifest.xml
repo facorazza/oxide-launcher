@@ -64,5 +64,11 @@
             android:exported="false"
             android:label="@string/settings"
             android:theme="@style/Theme.Launcher.Settings" />
+
+        <activity
+            android:name=".ClockSettingsActivity"
+            android:exported="false"
+            android:label="@string/settings_clock_open"
+            android:theme="@style/Theme.Launcher.Settings" />
     </application>
 </manifest>

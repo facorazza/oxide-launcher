@@ -31,6 +31,7 @@ ALLOWED_PERMISSIONS = REQUIRED_PERMISSIONS | {
 EXPECTED_ACTIVITIES = {
     "dev.oxide.launcher.MainActivity": True,
     "dev.oxide.launcher.SettingsActivity": False,
+    "dev.oxide.launcher.ClockSettingsActivity": False,
 }
 
 # component -> (exported, required permission)
