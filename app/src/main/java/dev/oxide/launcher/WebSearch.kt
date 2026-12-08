@@ -11,8 +11,9 @@ import android.net.Uri
  * Web search is outbound only: the shell hands the query to the browser and
  * never opens a socket or holds `INTERNET` (plan.md section 6).
  *
- * `ACTION_WEB_SEARCH` first (respects the user's search app); if nothing
- * handles it, fall back to `ACTION_VIEW` on the configured search template.
+ * `ACTION_VIEW` on the configured template first, so the engine chosen in
+ * Settings is actually used; if no browser handles it, fall back to
+ * `ACTION_WEB_SEARCH` with the query.
  */
 object WebSearch {
 
@@ -32,12 +33,12 @@ object WebSearch {
 
     /** Returns false when nothing handled the intent. */
     fun open(activity: Activity, query: String, template: String): Boolean {
+        val url = SearchUrl.apply(template, Uri.encode(query))
+        if (start(activity, Intent(Intent.ACTION_VIEW, Uri.parse(url)))) return true
+
         val systemSearch = Intent(Intent.ACTION_WEB_SEARCH)
             .putExtra(SearchManager.QUERY, query)
-        if (start(activity, systemSearch)) return true
-
-        val url = SearchUrl.apply(template, Uri.encode(query))
-        return start(activity, Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        return start(activity, systemSearch)
     }
 
     private fun start(activity: Activity, intent: Intent): Boolean = try {

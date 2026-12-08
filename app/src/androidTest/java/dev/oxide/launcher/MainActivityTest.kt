@@ -158,11 +158,14 @@ class MainActivityTest {
     }
 
     @Test
-    fun web_search_intent_carries_the_query() {
+    fun web_search_uses_the_configured_engine() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val bing = SearchUrl.engines.first { it.label == "Bing" }
+        assertTrue(Settings(context).setSearchUrl(bing.template))
         // Too short to match every app, so the web row is the only result and
         // no scrolling is needed.
         val query = "qzx"
-        intending(hasAction(Intent.ACTION_WEB_SEARCH))
+        intending(hasAction(Intent.ACTION_VIEW))
             .respondWith(ActivityResult(Activity.RESULT_OK, null))
 
         ActivityScenario.launch(MainActivity::class.java).use {
@@ -170,6 +173,30 @@ class MainActivityTest {
             // query after the row check, and the fired intent must carry it
             // verbatim. Hide the IME too, so the click is not racing the
             // keyboard window appearing over the result row.
+            onView(withId(R.id.search))
+                .perform(replaceText(query), closeSoftKeyboard())
+            val row = context.getString(R.string.search_web, query)
+            onView(withText(row)).perform(click())
+        }
+
+        intended(
+            allOf(
+                hasAction(Intent.ACTION_VIEW),
+                hasData(Uri.parse(SearchUrl.apply(bing.template, Uri.encode(query)))),
+            ),
+        )
+    }
+
+    @Test
+    fun web_search_falls_back_to_the_system_app_when_no_browser_handles_the_url() {
+        val query = "qzx"
+        intending(hasAction(Intent.ACTION_VIEW)).respondWithFunction {
+            throw ActivityNotFoundException("no browser installed")
+        }
+        intending(hasAction(Intent.ACTION_WEB_SEARCH))
+            .respondWith(ActivityResult(Activity.RESULT_OK, null))
+
+        ActivityScenario.launch(MainActivity::class.java).use {
             onView(withId(R.id.search))
                 .perform(replaceText(query), closeSoftKeyboard())
             val row = ApplicationProvider.getApplicationContext<Context>()
@@ -181,32 +208,6 @@ class MainActivityTest {
             allOf(
                 hasAction(Intent.ACTION_WEB_SEARCH),
                 hasExtra(SearchManager.QUERY, query),
-            ),
-        )
-    }
-
-    @Test
-    fun web_search_falls_back_to_view_when_nothing_handles_the_search() {
-        val query = "qzx"
-        intending(hasAction(Intent.ACTION_WEB_SEARCH)).respondWithFunction {
-            throw ActivityNotFoundException("no search app installed")
-        }
-        intending(hasAction(Intent.ACTION_VIEW))
-            .respondWith(ActivityResult(Activity.RESULT_OK, null))
-
-        ActivityScenario.launch(MainActivity::class.java).use {
-            onView(withId(R.id.search))
-                .perform(replaceText(query), closeSoftKeyboard())
-            val row = ApplicationProvider.getApplicationContext<Context>()
-                .getString(R.string.search_web, query)
-            onView(withText(row)).perform(click())
-        }
-
-        val settings = Settings(ApplicationProvider.getApplicationContext<Context>())
-        intended(
-            allOf(
-                hasAction(Intent.ACTION_VIEW),
-                hasData(Uri.parse(SearchUrl.apply(settings.searchUrl, Uri.encode(query)))),
             ),
         )
     }
