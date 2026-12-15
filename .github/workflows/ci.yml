@@ -164,7 +164,7 @@ jobs:
           api-level: ${{ matrix.api-level }}
           target: google_apis
           arch: x86_64
-          device: pixel_5
+          profile: pixel_5
           disable-animations: true
           script: ./gradlew :app:connectedDebugAndroidTest --no-daemon
       - name: Upload instrumentation results
