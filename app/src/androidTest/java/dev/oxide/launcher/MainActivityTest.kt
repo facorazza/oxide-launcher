@@ -12,7 +12,6 @@ import android.net.Uri
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewConfiguration
 import android.util.TypedValue
 import android.view.WindowManager
 import android.widget.TextView
@@ -851,8 +850,9 @@ class MainActivityTest {
         while (SystemClock.uptimeMillis() < deadline) {
             var count = 0
             scenario.onActivity { activity ->
-                val list = activity.findViewById<RecyclerView>(R.id.results)
-                count = list.adapter?.itemCount ?: 0
+                val rows = (activity.findViewById<RecyclerView>(R.id.results)
+                    .adapter as SearchAdapter).currentList
+                count = rows.count { it is SearchRow.App }
             }
             if (count >= minimum) return
             Thread.sleep(100)
@@ -884,6 +884,11 @@ class MainActivityTest {
  * Holds a press long enough to start a carousel drag, then moves by the given
  * number of dp and releases. Espresso's own swipe is too quick: it lifts before
  * the long-press timeout, so [View.startDragAndDrop] never runs.
+ *
+ * The moves go through [android.app.UiAutomation] because once the row starts a
+ * drag the pointer belongs to the system's drag window, which rejects events
+ * injected by the app process (API 29 does exactly that and the drag then never
+ * ends).
  */
 private class DragFavouriteAction(
     private val dxDp: Float,
@@ -903,33 +908,39 @@ private class DragFavouriteAction(
         val x = location[0] + view.width / 2f
         val y = location[1] + view.height / 2f
         val downTime = SystemClock.uptimeMillis()
-        uiController.injectMotionEvent(
-            MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, x, y, 0),
-        )
 
-        // Let the long-press recogniser hand the row to startDragAndDrop.
-        uiController.loopMainThreadForAtLeast(ViewConfiguration.getLongPressTimeout() + 250L)
+        fun inject(action: Int, atX: Float, atY: Float) {
+            val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, atX, atY, 0)
+            try {
+                InstrumentationRegistry.getInstrumentation().uiAutomation
+                    .injectInputEvent(event, true)
+            } finally {
+                event.recycle()
+            }
+        }
+
+        inject(MotionEvent.ACTION_DOWN, x, y)
+        uiController.loopMainThreadForAtLeast(50L)
+
+        // The long-press recogniser hands the row to startDragAndDrop and dims
+        // it; waiting for that beats a fixed timeout on a loaded emulator.
+        val deadline = SystemClock.uptimeMillis() + 10_000
+        while (view.alpha >= 1f && SystemClock.uptimeMillis() < deadline) {
+            uiController.loopMainThreadForAtLeast(25L)
+        }
+        check(view.alpha < 1f) { "the long press did not start a drag" }
 
         val steps = 16
         for (step in 1..steps) {
-            val now = SystemClock.uptimeMillis()
-            uiController.injectMotionEvent(
-                MotionEvent.obtain(
-                    downTime,
-                    now,
-                    MotionEvent.ACTION_MOVE,
-                    x + dx * step / steps,
-                    y + dy * step / steps,
-                    0,
-                ),
+            inject(
+                MotionEvent.ACTION_MOVE,
+                x + dx * step / steps,
+                y + dy * step / steps,
             )
             uiController.loopMainThreadForAtLeast(24L)
         }
 
-        val upTime = SystemClock.uptimeMillis()
-        uiController.injectMotionEvent(
-            MotionEvent.obtain(downTime, upTime, MotionEvent.ACTION_UP, x + dx, y + dy, 0),
-        )
+        inject(MotionEvent.ACTION_UP, x + dx, y + dy)
         uiController.loopMainThreadUntilIdle()
     }
 }
