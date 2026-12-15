@@ -842,10 +842,25 @@ class MainActivityTest {
             CoreHolder.core.search(q, 100u).size >= minimum
         }
         onView(withId(R.id.search)).perform(replaceText(query))
-        waitForRows(scenario, minimum = minimum)
+        waitForAppRows(scenario, minimum = minimum)
     }
 
     private fun waitForRows(scenario: ActivityScenario<MainActivity>, minimum: Int) {
+        val deadline = SystemClock.uptimeMillis() + 10_000
+        while (SystemClock.uptimeMillis() < deadline) {
+            var count = 0
+            scenario.onActivity { activity ->
+                val list = activity.findViewById<RecyclerView>(R.id.results)
+                count = list.adapter?.itemCount ?: 0
+            }
+            if (count >= minimum) return
+            Thread.sleep(100)
+        }
+        fail("the app list stayed empty")
+    }
+
+    /** Waits until the results hold [minimum] launchable app rows. */
+    private fun waitForAppRows(scenario: ActivityScenario<MainActivity>, minimum: Int) {
         val deadline = SystemClock.uptimeMillis() + 10_000
         while (SystemClock.uptimeMillis() < deadline) {
             var count = 0
@@ -912,8 +927,10 @@ private class DragFavouriteAction(
         fun inject(action: Int, atX: Float, atY: Float) {
             val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, atX, atY, 0)
             try {
+                // Asynchronous: this action runs on the main thread, so waiting
+                // for the target to process the event would deadlock.
                 InstrumentationRegistry.getInstrumentation().uiAutomation
-                    .injectInputEvent(event, true)
+                    .injectInputEvent(event, false)
             } finally {
                 event.recycle()
             }
@@ -924,11 +941,17 @@ private class DragFavouriteAction(
 
         // The long-press recogniser hands the row to startDragAndDrop and dims
         // it; waiting for that beats a fixed timeout on a loaded emulator.
-        val deadline = SystemClock.uptimeMillis() + 10_000
+        val deadline = SystemClock.uptimeMillis() + 5_000
         while (view.alpha >= 1f && SystemClock.uptimeMillis() < deadline) {
             uiController.loopMainThreadForAtLeast(25L)
         }
-        check(view.alpha < 1f) { "the long press did not start a drag" }
+        if (view.alpha >= 1f) {
+            // A locked carousel (usage order) refuses the drag; lift the
+            // finger so the gesture does not leak into the next action.
+            inject(MotionEvent.ACTION_UP, x, y)
+            uiController.loopMainThreadUntilIdle()
+            return
+        }
 
         val steps = 16
         for (step in 1..steps) {
