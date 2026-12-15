@@ -33,6 +33,8 @@ jobs:
       - run: cargo test --workspace --locked
       - run: cargo build --workspace --release --locked
       - name: Search stays inside the 10 ms budget
+        env:
+          CRITERION_HOME: ${{ runner.temp }}/criterion
         run: python3 scripts/bench-budget.py
       - name: Audit dependencies
         run: |
@@ -164,3 +166,11 @@ jobs:
           arch: x86_64
           disable-animations: true
           script: ./gradlew :app:connectedDebugAndroidTest --no-daemon
+      - name: Upload instrumentation results
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: androidTest-api-${{ matrix.api-level }}
+          path: |
+            app/build/reports/androidTests
+            app/build/outputs/androidTest-results
