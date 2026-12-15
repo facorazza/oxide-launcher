@@ -8,6 +8,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.withId
@@ -54,17 +55,18 @@ class SettingsActivityTest {
             onView(withText(R.string.settings_favourites_open_summary))
                 .check(matches(isDisplayed()))
             onView(withText(R.string.settings_clock_open_summary))
+                .perform(scrollTo())
                 .check(matches(isDisplayed()))
 
-            onView(withId(R.id.web_search_settings)).perform(click())
+            onView(withId(R.id.web_search_settings)).perform(scrollTo(), click())
             onView(withText(R.string.settings_search_engine)).check(matches(isDisplayed()))
 
             pressBack()
-            onView(withId(R.id.favourites_settings)).perform(click())
+            onView(withId(R.id.favourites_settings)).perform(scrollTo(), click())
             onView(withText(R.string.settings_favourites_usage)).check(matches(isDisplayed()))
 
             pressBack()
-            onView(withId(R.id.clock_settings)).perform(click())
+            onView(withId(R.id.clock_settings)).perform(scrollTo(), click())
             onView(withText(R.string.settings_clock_group_display)).check(matches(isDisplayed()))
         }
     }
