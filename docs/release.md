@@ -1,7 +1,10 @@
 # Releasing
 
-The release APK is built reproducibly in CI and signed offline. F-Droid builds
-from source; the only repository-side metadata it needs is the fastlane folder.
+The release APK is built reproducibly in CI; pushing a `v<versionName>` tag
+signs it with the repository secrets and publishes the GitHub release. F-Droid
+builds from source and cannot take an uploaded APK: its build recipe lives in
+the fdroiddata repository (kept here as `fdroid/dev.oxide.launcher.yml`) and
+the fastlane metadata is read from the tagged commit.
 
 Licence: GPL-3.0-or-later (`LICENSE`).
 
@@ -23,64 +26,73 @@ The release job in `ci.yml` must be green: the APK is byte-identical across two
 clean builds, inside the size budget, and keeps the permission/component
 inventory.
 
-## 3. Build and sign (offline key)
+## 3. Signing key
+
+The release workflow signs the APK in CI with a keystore held in repository
+secrets — never in the repository itself. One-time setup:
 
 ```sh
-./gradlew clean :app:assembleRelease
-
-export KEYSTORE=$HOME/keys/oxide-release.jks
-export KEY_ALIAS=oxide
-export KEYSTORE_PASSWORD=...   # or read it from your password manager
-export KEY_PASSWORD=...
-export GPG_KEY_ID=...          # optional, for the detached signature
-scripts/sign-release.sh app/build/outputs/apk/release/app-release-unsigned.apk dist
+keytool -genkeypair -v -keystore oxide-release.jks -alias oxide \
+  -keyalg RSA -keysize 4096 -validity 10000
+# Back the keystore up offline. Losing it means existing installs can never
+# update: Android refuses an update signed with a different key.
+gh secret set KEYSTORE_BASE64 < <(base64 -w0 oxide-release.jks)
+gh secret set KEYSTORE_PASSWORD
+gh secret set KEY_ALIAS --body oxide
+gh secret set KEY_PASSWORD
 ```
 
-The script writes `dist/app-release.apk`, `app-release.apk.sha256` and, with
-`GPG_KEY_ID`, `app-release.apk.asc`. It verifies the signature before printing
-the checksum. Never put the keystore or its passwords in the repository or CI.
+`scripts/sign-release.sh` still signs a locally built APK the same way (and
+adds a detached PGP signature with `GPG_KEY_ID`); the release workflow calls
+it with the secrets.
 
 ## 4. Publish
 
-- Tag the signed commit `v<versionName>` and push the tag.
-- Attach the APK, `.sha256` and `.asc` to the tag's release notes (use the
-  matching section of `CHANGELOG.md`).
-- Check out the tag and rebuild: the unsigned APK must match CI's; signing only
-  adds the signature block.
+- Bump nothing else: tag the commit `v<versionName>` and push the tag.
+- `.github/workflows/release.yml` takes it from there:
+  - checks the tag matches the Gradle and Cargo versions and that
+    `CHANGELOG.md` has its section (the section becomes the release notes);
+  - builds the release APK and re-runs the APK audit and the size budget;
+  - signs it with the repository secrets and publishes the GitHub release
+    with `oxide-launcher-<version>.apk` and its `.sha256`.
+- The tag should point at a commit that passed CI on `main`: ci.yml compares
+  two clean builds byte-for-byte, so the release APK is reproducible.
 
 ## 5. F-Droid
 
-The fastlane title, descriptions and changelogs are already in the repository;
-F-Droid picks them up at the build commit. The build recipe lives in
-[fdroiddata](https://gitlab.com/fdroid/fdroiddata), not here. It has to:
+F-Droid does not take uploaded APKs: it builds from source. The submission is
+a merge request to [fdroiddata](https://gitlab.com/fdroid/fdroiddata) that adds
+`fdroid/dev.oxide.launcher.yml` from this repository as
+`metadata/dev.oxide.launcher.yml`; the fastlane title, descriptions and
+changelogs are read from the tagged commit. Validate the recipe in the merge
+request — the buildserver image changes:
 
-- check out the release tag and build from the repository root with Gradle;
-- provide Rust `stable` and `cargo-ndk` (the Gradle build runs `cargo ndk` and
-  the `bindgen` binary), plus NDK 27.1 and build-tools 36.0.0;
-- use `assembleRelease` and take `app/build/outputs/apk/release/*.apk`.
-
-A starting point (validate it in a merge request against fdroiddata; the
-buildserver image changes):
-
-```yaml
-Builds:
-  - versionName: 0.1.0
-    versionCode: 1
-    commit: v0.1.0
-    gradle:
-      - assembleRelease
-    ndk: 27.1.12297006
-    prebuild: |
-      curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
-      . "$HOME/.cargo/env"
-      cargo install cargo-ndk --version 4.1.2 --locked
-      sed -i 's/^sdk.dir=.*//' local.properties || true
-```
+- the recipe checks out the release tag and builds from the repository root
+  with Gradle (`assembleRelease`);
+- it provides Rust `stable` and `cargo-ndk` in a prebuild step (the Gradle
+  build runs `cargo ndk` and the `bindgen` binary), plus NDK 27.1 and
+  build-tools 36.0.0;
+- F-Droid signs the build with its own key, so an F-Droid install cannot
+  update from the GitHub-release APK — Android refuses an update signed with
+  a different key. Users pick one source.
 
 F-Droid can reproduce the APK from the tag because CI already compares two
-clean builds byte-for-byte; the signing key stays offline.
+clean builds byte-for-byte.
 
-## 6. Promotion site
+## 6. Installing with Obtainium
+
+- **GitHub releases**: add the repository (https://github.com/facorazza/oxide-launcher) as an app source in
+  Obtainium; it tracks the tag releases and installs or updates the APK
+  asset. The first release only exists once the first tag has run the release
+  workflow.
+- **F-Droid**: once the fdroiddata merge request is merged, the app appears in
+  the F-Droid repository (https://f-droid.org); add it from Obtainium's F-Droid
+  source or install it from the F-Droid client.
+
+The two sources sign differently (F-Droid signs with its own key), so an
+install from one cannot be updated from the other; pick one.
+
+## 7. Promotion site
 
 The site in `site/` is generated, and only the generated `site/dist` is
 published. One-time setup in the repository:

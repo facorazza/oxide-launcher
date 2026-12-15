@@ -22,6 +22,7 @@ site/        generated promotion site (content, theme, template, assets, tests)
 scripts/     apk-audit, security-scan, bench-budget, sign-release, build-site
 docs/        release.md
 fastlane/    F-Droid title, descriptions and changelogs
+fdroid/      fdroiddata metadata for the F-Droid merge request
 ```
 
 ## Commands
@@ -38,7 +39,8 @@ fastlane/    F-Droid title, descriptions and changelogs
 - `python3 scripts/security-scan.py` — independent mobsfscan pass over the
   sources and merged release manifest; needs `pip install mobsfscan semgrep`
 - `scripts/sign-release.sh <apk> [out-dir]` — sign, checksum and (given
-  `GPG_KEY_ID`) PGP-sign a release APK with the offline key
+  `GPG_KEY_ID`) PGP-sign a release APK; the release workflow calls it with the
+  keystore from CI secrets
 - `cargo test --workspace --locked` — host test suite only
 - `cargo clippy --workspace --all-targets --locked -- -D warnings` — lint only
 - `cargo audit` — RustSec advisories against `Cargo.lock`
