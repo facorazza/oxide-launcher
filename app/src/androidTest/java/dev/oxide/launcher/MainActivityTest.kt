@@ -135,8 +135,9 @@ class MainActivityTest {
 
     @Test
     fun calculator_row_shows_the_result() {
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             onView(withId(R.id.search)).perform(typeText("2*(3+4)"))
+            waitForRenderedRow(scenario) { it is SearchRow.Calc }
             onView(withText("2*(3+4) = 14")).check(matches(isDisplayed()))
         }
     }
@@ -154,8 +155,8 @@ class MainActivityTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             onView(withId(R.id.search)).perform(typeText("hello"))
             // The row appears with the refresh that follows the keystroke, so
-            // wait for it instead of demanding it in the first idle moment.
-            waitForList(scenario) { rows -> rows.any { it is SearchRow.WebSearch } }
+            // wait for it to be laid out instead of demanding it immediately.
+            waitForRenderedRow(scenario) { it is SearchRow.WebSearch }
             val row = ApplicationProvider.getApplicationContext<Context>()
                 .getString(R.string.search_web, "hello")
             onView(withText(row)).check(matches(isDisplayed()))
@@ -173,13 +174,14 @@ class MainActivityTest {
         intending(hasAction(Intent.ACTION_VIEW))
             .respondWith(ActivityResult(Activity.RESULT_OK, null))
 
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             // replaceText, not typeText: an IME may autocorrect a short typed
             // query after the row check, and the fired intent must carry it
             // verbatim. Hide the IME too, so the click is not racing the
             // keyboard window appearing over the result row.
             onView(withId(R.id.search))
                 .perform(replaceText(query), closeSoftKeyboard())
+            waitForRenderedRow(scenario) { it is SearchRow.WebSearch }
             val row = context.getString(R.string.search_web, query)
             onView(withText(row)).perform(click())
         }
@@ -201,9 +203,10 @@ class MainActivityTest {
         intending(hasAction(Intent.ACTION_WEB_SEARCH))
             .respondWith(ActivityResult(Activity.RESULT_OK, null))
 
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             onView(withId(R.id.search))
                 .perform(replaceText(query), closeSoftKeyboard())
+            waitForRenderedRow(scenario) { it is SearchRow.WebSearch }
             val row = ApplicationProvider.getApplicationContext<Context>()
                 .getString(R.string.search_web, query)
             onView(withText(row)).perform(click())
@@ -223,10 +226,11 @@ class MainActivityTest {
         intending(hasAction(Intent.ACTION_VIEW))
             .respondWith(ActivityResult(Activity.RESULT_OK, null))
 
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             onView(withId(R.id.search))
                 .perform(replaceText(url), closeSoftKeyboard())
             val context = ApplicationProvider.getApplicationContext<Context>()
+            waitForRenderedRow(scenario) { it is SearchRow.OpenUrl }
             // The search row is replaced, not added: the browser gets the
             // address itself rather than a search URL containing it.
             onView(withText(context.getString(R.string.search_web, url)))
@@ -692,6 +696,28 @@ class MainActivityTest {
             Thread.sleep(50)
         }
         fail("row $position was not laid out")
+    }
+
+    /** Waits until the first row matching [predicate] is laid out in the results. */
+    private fun waitForRenderedRow(
+        scenario: ActivityScenario<MainActivity>,
+        predicate: (SearchRow) -> Boolean,
+    ) {
+        val deadline = SystemClock.uptimeMillis() + 10_000
+        while (SystemClock.uptimeMillis() < deadline) {
+            var laidOut = false
+            scenario.onActivity { activity ->
+                val list = activity.findViewById<RecyclerView>(R.id.results)
+                val rows = (list.adapter as SearchAdapter).currentList
+                val position = rows.indexOfFirst(predicate)
+                laidOut = position >= 0 &&
+                    (list.layoutManager as LinearLayoutManager)
+                        .findViewByPosition(position) != null
+            }
+            if (laidOut) return
+            Thread.sleep(50)
+        }
+        fail("the expected row was never laid out")
     }
 
     /** Waits until the list direction matches the query and the layout settled. */
