@@ -366,7 +366,8 @@ class MainActivity : Activity() {
             settings.rightHanded
         // Ranked results stack upward so the best hit stays next to the thumb.
         val stacked = searching
-        (results.layoutManager as LinearLayoutManager).reverseLayout = stacked
+        val manager = results.layoutManager as LinearLayoutManager
+        manager.reverseLayout = stacked
         // Anchor after the diff is committed: a layout that ran while the
         // direction changed can otherwise leave the best hit out of reach.
         adapter.submitList(rows) { results.scrollToPosition(0) }
