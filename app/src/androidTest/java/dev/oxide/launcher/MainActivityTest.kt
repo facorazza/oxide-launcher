@@ -644,6 +644,22 @@ class MainActivityTest {
         }
     }
 
+    @Test
+    fun typing_again_puts_the_best_row_back_at_the_thumb() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            showAppList(scenario, minimum = 2)
+            waitForStackedResults(scenario)
+            var query = ""
+            scenario.onActivity { activity ->
+                val list = activity.findViewById<RecyclerView>(R.id.results)
+                list.scrollToPosition((list.adapter?.itemCount ?: 0) - 1)
+                query = activity.findViewById<TextView>(R.id.search).text.toString()
+            }
+            onView(withId(R.id.search)).perform(replaceText(query))
+            waitForStackedResults(scenario)
+        }
+    }
+
     /** Waits until the adapter has settled on the expected order. */
     private fun waitForList(
         scenario: ActivityScenario<MainActivity>,
@@ -726,7 +742,9 @@ class MainActivityTest {
             val row = manager.findViewByPosition(0)
             detail = "height=${list.height} paddingBottom=${list.paddingBottom} " +
                 "reverse=${manager.reverseLayout} requested=${list.isLayoutRequested} " +
-                "row=${row?.let { "${it.top}..${it.bottom}" }}"
+                "row=${row?.let { "${it.top}..${it.bottom}" }} " +
+                "items=${list.adapter?.itemCount} children=${list.childCount} " +
+                "shown=${list.isShown} query=${activity.findViewById<TextView>(R.id.search).text}"
         }
         fail("the results never stacked onto the search box: $detail")
     }

@@ -366,13 +366,10 @@ class MainActivity : Activity() {
             settings.rightHanded
         // Ranked results stack upward so the best hit stays next to the thumb.
         val stacked = searching
-        val manager = results.layoutManager as LinearLayoutManager
-        val flipped = manager.reverseLayout != stacked
-        manager.reverseLayout = stacked
-        // Scroll after the diff is committed, or the old list's position wins.
-        adapter.submitList(rows) {
-            if (flipped) results.scrollToPosition(0)
-        }
+        (results.layoutManager as LinearLayoutManager).reverseLayout = stacked
+        // Anchor after the diff is committed: a layout that ran while the
+        // direction changed can otherwise leave the best hit out of reach.
+        adapter.submitList(rows) { results.scrollToPosition(0) }
     }
 
     private fun updateClock() {
