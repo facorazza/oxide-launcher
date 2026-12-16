@@ -11,19 +11,22 @@
 # update from the GitHub-release APK (different signature). Users pick one
 # source; see docs/release.md.
 #
-# The fastlane metadata in this repository (title, descriptions, changelogs)
-# is read by F-Droid at build time and is not duplicated here.
+# The fastlane metadata in this repository (title, descriptions, changelogs,
+# icon and screenshots) is read by F-Droid at build time and is not duplicated
+# here.
 
 Categories:
   - Phone & SMS
 License: GPL-3.0-or-later
-Web Site: https://facorazza.github.io/oxide-launcher/
-Source Code: https://github.com/facorazza/oxide-launcher
-Issue Tracker: https://github.com/facorazza/oxide-launcher/issues
-Auto Update Mode: None
-Update Check Mode: Tags
-Current Version: '0.1.0'
-Current VersionCode: '1'
+WebSite: https://facorazza.github.io/oxide-launcher/
+SourceCode: https://github.com/facorazza/oxide-launcher
+IssueTracker: https://github.com/facorazza/oxide-launcher/issues
+RepoType: git
+Repo: https://github.com/facorazza/oxide-launcher
+AutoUpdateMode: None
+UpdateCheckMode: Tags
+CurrentVersion: '0.1.0'
+CurrentVersionCode: 1
 Builds:
   - versionName: 0.1.0
     versionCode: 1

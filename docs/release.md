@@ -63,9 +63,11 @@ it with the secrets.
 F-Droid does not take uploaded APKs: it builds from source. The submission is
 a merge request to [fdroiddata](https://gitlab.com/fdroid/fdroiddata) that adds
 `fdroid/dev.oxide.launcher.yml` from this repository as
-`metadata/dev.oxide.launcher.yml`; the fastlane title, descriptions and
-changelogs are read from the tagged commit. Validate the recipe in the merge
-request — the buildserver image changes:
+`metadata/dev.oxide.launcher.yml`; the fastlane title, descriptions, changelogs,
+icon and screenshots under `fastlane/metadata/android/en-US/` are read from the
+tagged commit. Run `fdroid lint dev.oxide.launcher` against the fdroiddata
+checkout and validate the recipe in the merge request — the buildserver image
+changes:
 
 - the recipe checks out the release tag and builds from the repository root
   with Gradle (`assembleRelease`);
