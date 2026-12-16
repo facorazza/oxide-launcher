@@ -3,7 +3,6 @@ package dev.oxide.launcher
 import android.content.Context
 import android.view.View
 import android.widget.Switch
-import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.pressBack
@@ -39,7 +38,7 @@ class SettingsActivityTest {
 
     @Test
     fun sections_are_visible() {
-        ActivityScenario.launch(SettingsActivity::class.java).use {
+        TestDevice.launch(SettingsActivity::class.java).use {
             onView(withText(R.string.settings_section_search)).check(matches(isDisplayed()))
             onView(withText(R.string.settings_section_results)).check(matches(isDisplayed()))
             onView(withText(R.string.settings_section_favourites)).check(matches(isDisplayed()))
@@ -49,7 +48,7 @@ class SettingsActivityTest {
 
     @Test
     fun sub_screen_rows_carry_a_description_and_open_the_right_screen() {
-        ActivityScenario.launch(SettingsActivity::class.java).use {
+        TestDevice.launch(SettingsActivity::class.java).use {
             onView(withText(R.string.settings_web_search_open_summary))
                 .check(matches(isDisplayed()))
             onView(withText(R.string.settings_favourites_open_summary))
@@ -73,7 +72,7 @@ class SettingsActivityTest {
 
     @Test
     fun the_calculator_is_on_by_default() {
-        ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
+        TestDevice.launch(SettingsActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 val calculator = activity.findViewById<Switch>(R.id.calculator)
                 assertTrue("a fresh install must offer the calculator", calculator.isChecked)
@@ -83,7 +82,7 @@ class SettingsActivityTest {
 
     @Test
     fun turning_the_calculator_off_is_stored() {
-        ActivityScenario.launch(SettingsActivity::class.java).use {
+        TestDevice.launch(SettingsActivity::class.java).use {
             onView(withId(R.id.calculator)).perform(click())
             assertFalse(Settings(context).calculatorEnabled)
         }
@@ -91,7 +90,7 @@ class SettingsActivityTest {
 
     @Test
     fun the_content_draws_edge_to_edge_and_insets_itself_once() {
-        ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
+        TestDevice.launch(SettingsActivity::class.java).use { scenario ->
             onView(withText(R.string.settings)).check(matches(isDisplayed()))
             scenario.onActivity { activity ->
                 val scroll = activity.findViewById<View>(R.id.settings_scroll)

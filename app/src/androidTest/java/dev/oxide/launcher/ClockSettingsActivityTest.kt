@@ -2,7 +2,6 @@ package dev.oxide.launcher
 
 import android.content.Context
 import android.widget.Switch
-import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
@@ -33,7 +32,7 @@ class ClockSettingsActivityTest {
 
     @Test
     fun clock_options_are_stored() {
-        ActivityScenario.launch(ClockSettingsActivity::class.java).use { scenario ->
+        TestDevice.launch(ClockSettingsActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 assertTrue(
                     "the clock is on by default",
@@ -73,7 +72,7 @@ class ClockSettingsActivityTest {
         assertEquals(ClockColour.WHITE, initial.clockColour)
         assertEquals(ClockDateStyle.MEDIUM, initial.clockDateStyle)
 
-        ActivityScenario.launch(ClockSettingsActivity::class.java).use {
+        TestDevice.launch(ClockSettingsActivity::class.java).use {
             onView(withId(R.id.clock_text_size)).perform(click())
             onView(withText(R.string.clock_size_large)).perform(click())
             onView(withId(R.id.clock_colour)).perform(click())
@@ -90,7 +89,7 @@ class ClockSettingsActivityTest {
 
     @Test
     fun every_locale_date_style_is_available() {
-        ActivityScenario.launch(ClockSettingsActivity::class.java).use {
+        TestDevice.launch(ClockSettingsActivity::class.java).use {
             for (style in enumValues<ClockDateStyle>()) {
                 onView(withId(R.id.clock_date_format)).perform(click())
                 onView(withText(style.label)).perform(click())

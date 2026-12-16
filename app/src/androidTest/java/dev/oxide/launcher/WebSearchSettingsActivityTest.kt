@@ -2,7 +2,6 @@ package dev.oxide.launcher
 
 import android.content.Context
 import android.widget.Switch
-import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso.onData
 import androidx.test.espresso.Espresso.onView
@@ -40,7 +39,7 @@ class WebSearchSettingsActivityTest {
 
     @Test
     fun the_web_row_is_on_by_default() {
-        ActivityScenario.launch(WebSearchSettingsActivity::class.java).use { scenario ->
+        TestDevice.launch(WebSearchSettingsActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 assertTrue(
                     "a fresh install must offer web search",
@@ -52,7 +51,7 @@ class WebSearchSettingsActivityTest {
 
     @Test
     fun choosing_an_engine_stores_it_and_hides_the_custom_field() {
-        ActivityScenario.launch(WebSearchSettingsActivity::class.java).use {
+        TestDevice.launch(WebSearchSettingsActivity::class.java).use {
             onView(withId(R.id.search_engine)).perform(click())
             // 0 is DuckDuckGo, 1 Google, 2 Bing.
             onData(anything()).atPosition(2).perform(click())
@@ -68,7 +67,7 @@ class WebSearchSettingsActivityTest {
 
     @Test
     fun custom_url_is_rejected_then_autosaved() {
-        ActivityScenario.launch(WebSearchSettingsActivity::class.java).use {
+        TestDevice.launch(WebSearchSettingsActivity::class.java).use {
             onView(withId(R.id.search_engine)).perform(click())
             onData(anything()).atPosition(SearchUrl.engines.size).perform(click())
 

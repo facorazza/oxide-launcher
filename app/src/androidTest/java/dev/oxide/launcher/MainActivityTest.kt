@@ -9,7 +9,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.LauncherApps
 import android.net.Uri
+import android.os.Build
 import android.os.SystemClock
+import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.util.TypedValue
@@ -149,8 +151,11 @@ class MainActivityTest {
 
     @Test
     fun web_search_row_uses_the_typed_query() {
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             onView(withId(R.id.search)).perform(typeText("hello"))
+            // The row appears with the refresh that follows the keystroke, so
+            // wait for it instead of demanding it in the first idle moment.
+            waitForList(scenario) { rows -> rows.any { it is SearchRow.WebSearch } }
             val row = ApplicationProvider.getApplicationContext<Context>()
                 .getString(R.string.search_web, "hello")
             onView(withText(row)).check(matches(isDisplayed()))
@@ -263,6 +268,19 @@ class MainActivityTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 val root = activity.findViewById<View>(R.id.root)
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                    // Below Android 11 the IME is not an inset type of its own:
+                    // the platform resizes the window (`adjustResize`) and
+                    // androidx cannot synthesise an IME inset either.
+                    val adjust = activity.window.attributes.softInputMode and
+                        WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST
+                    assertEquals(
+                        "the IME must resize the window below API 30",
+                        WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE,
+                        adjust,
+                    )
+                    return@onActivity
+                }
                 val bars = Insets.of(0, 40, 0, 30)
                 val keyboard = WindowInsetsCompat.Builder()
                     .setInsets(WindowInsetsCompat.Type.systemBars(), bars)
@@ -713,48 +731,41 @@ class MainActivityTest {
         fail("the results never stacked onto the search box: $detail")
     }
 
-    /** The label of the first launchable row, once the list has settled. */
-    private fun firstAppLabel(scenario: ActivityScenario<MainActivity>): String {
-        var label = ""
+    /**
+     * The app rows laid out in the results list, best match first.
+     *
+     * Only laid-out rows can be clicked: a longer list keeps its first rows
+     * below the visible window, so reading them off the adapter would hand the
+     * tests labels no view carries.
+     */
+    private fun renderedApps(scenario: ActivityScenario<MainActivity>): List<Entry> {
+        var entries = emptyList<Entry>()
         scenario.onActivity { activity ->
-            val rows = (activity.findViewById<RecyclerView>(R.id.results)
-                .adapter as SearchAdapter).currentList
-            label = rows.filterIsInstance<SearchRow.App>().first().entry.label
+            val list = activity.findViewById<RecyclerView>(R.id.results)
+            val rows = (list.adapter as SearchAdapter).currentList
+            entries = (0 until list.childCount).mapNotNull { index ->
+                val position = list.getChildAdapterPosition(list.getChildAt(index))
+                (rows.getOrNull(position) as? SearchRow.App)?.entry
+            }
         }
-        return label
+        return entries
     }
+
+    /** The label of the first launchable row, once the list has settled. */
+    private fun firstAppLabel(scenario: ActivityScenario<MainActivity>): String =
+        renderedApps(scenario).first().label
 
     /** The first [count] launchable rows, so a test can pin and launch them. */
     private fun firstAppEntries(
         scenario: ActivityScenario<MainActivity>,
         count: Int,
-    ): List<Entry> {
-        var entries = emptyList<Entry>()
-        scenario.onActivity { activity ->
-            entries = (activity.findViewById<RecyclerView>(R.id.results)
-                .adapter as SearchAdapter).currentList
-                .filterIsInstance<SearchRow.App>()
-                .take(count)
-                .map { it.entry }
-        }
-        return entries
-    }
+    ): List<Entry> = renderedApps(scenario).take(count)
 
     /** The labels of the first [count] launchable rows. */
     private fun firstAppLabels(
         scenario: ActivityScenario<MainActivity>,
         count: Int,
-    ): List<String> {
-        var labels = emptyList<String>()
-        scenario.onActivity { activity ->
-            val rows = (activity.findViewById<RecyclerView>(R.id.results)
-                .adapter as SearchAdapter).currentList
-            labels = rows.filterIsInstance<SearchRow.App>()
-                .take(count)
-                .map { it.entry.label }
-        }
-        return labels
-    }
+    ): List<String> = renderedApps(scenario).take(count).map { it.label }
 
     /** Pins [label] through the results-row dialog. */
     private fun pin(label: String) {
@@ -859,17 +870,11 @@ class MainActivityTest {
         fail("the app list stayed empty")
     }
 
-    /** Waits until the results hold [minimum] launchable app rows. */
+    /** Waits until [minimum] launchable app rows are laid out in the results. */
     private fun waitForAppRows(scenario: ActivityScenario<MainActivity>, minimum: Int) {
         val deadline = SystemClock.uptimeMillis() + 10_000
         while (SystemClock.uptimeMillis() < deadline) {
-            var count = 0
-            scenario.onActivity { activity ->
-                val rows = (activity.findViewById<RecyclerView>(R.id.results)
-                    .adapter as SearchAdapter).currentList
-                count = rows.count { it is SearchRow.App }
-            }
-            if (count >= minimum) return
+            if (renderedApps(scenario).size >= minimum) return
             Thread.sleep(100)
         }
         fail("the app list stayed empty")
@@ -926,6 +931,10 @@ private class DragFavouriteAction(
 
         fun inject(action: Int, atX: Float, atY: Float) {
             val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, atX, atY, 0)
+            // [MotionEvent.obtain] leaves the source unset, and API 29's
+            // dispatcher only routes an injected event by position when it
+            // claims to come from a touchscreen.
+            event.source = InputDevice.SOURCE_TOUCHSCREEN
             try {
                 // Asynchronous: this action runs on the main thread, so waiting
                 // for the target to process the event would deadlock.

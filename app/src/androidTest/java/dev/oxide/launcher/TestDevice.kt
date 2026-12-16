@@ -1,10 +1,17 @@
 package dev.oxide.launcher
 
+import android.app.Activity
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.view.Window
+import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * Device state the tests need but cannot ask an activity for.
@@ -35,5 +42,41 @@ internal object TestDevice {
             }
             Thread.sleep(50)
         }
+    }
+
+    /** [ActivityScenario.launch], once the window can receive injected touches. */
+    fun <A : Activity> launch(activity: Class<A>): ActivityScenario<A> {
+        val scenario = ActivityScenario.launch(activity)
+        awaitDrawn(scenario)
+        return scenario
+    }
+
+    /**
+     * Waits for the next frame of the scenario's window.
+     *
+     * Espresso only waits for the window to take focus, which a cold start on a
+     * loaded emulator grants before the first frame is drawn; a touch injected
+     * in between is dropped by the input dispatcher because the window is not
+     * touchable yet. Invalidating the window and waiting for its frame to land
+     * closes that gap.
+     */
+    fun awaitDrawn(scenario: ActivityScenario<out Activity>) {
+        val drawn = CountDownLatch(1)
+        scenario.onActivity { activity ->
+            val window = activity.window
+            var removed = false
+            lateinit var listener: Window.OnFrameMetricsAvailableListener
+            listener = Window.OnFrameMetricsAvailableListener { _, _, _ ->
+                // A second frame can already be queued when the first lands.
+                if (!removed) {
+                    removed = true
+                    window.removeOnFrameMetricsAvailableListener(listener)
+                }
+                drawn.countDown()
+            }
+            window.addOnFrameMetricsAvailableListener(listener, Handler(Looper.getMainLooper()))
+            window.decorView.invalidate()
+        }
+        check(drawn.await(10, TimeUnit.SECONDS)) { "the window never drew a frame" }
     }
 }
