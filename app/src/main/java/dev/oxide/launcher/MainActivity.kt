@@ -68,6 +68,8 @@ class MainActivity : Activity() {
     private var entries: List<Entry> = emptyList()
     private var entriesById: Map<String, Entry> = emptyMap()
     private var favouriteIds: List<String> = emptyList()
+    internal var favouriteDialog: AlertDialog? = null
+        private set
     private var draggedFavourite: Entry? = null
     private var draggedFavouriteView: View? = null
     private var draggingOutside = false
@@ -504,7 +506,8 @@ class MainActivity : Activity() {
     /** Pin or unpin [entry]; the dialog is the only way to change the set. */
     private fun showFavouriteDialog(entry: Entry) {
         val pinned = entry.id in favouriteIds
-        AlertDialog.Builder(this)
+        favouriteDialog?.dismiss()
+        val dialog = AlertDialog.Builder(this)
             .setTitle(entry.label)
             .setPositiveButton(
                 if (pinned) R.string.remove_favourite else R.string.add_favourite,
@@ -515,7 +518,12 @@ class MainActivity : Activity() {
                 refresh()
             }
             .setNegativeButton(android.R.string.cancel, null)
-            .show()
+            .create()
+        dialog.setOnDismissListener {
+            if (favouriteDialog === dialog) favouriteDialog = null
+        }
+        favouriteDialog = dialog
+        dialog.show()
     }
 
     private fun launchApp(entry: Entry) {
@@ -565,6 +573,8 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        favouriteDialog?.dismiss()
+        favouriteDialog = null
         repository.stopObserving(appsCallback)
         syncContactObserver(false)
         reloadHandler.removeCallbacks(reload)

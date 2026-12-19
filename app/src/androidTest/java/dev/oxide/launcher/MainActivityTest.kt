@@ -1,6 +1,7 @@
 package dev.oxide.launcher
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.Instrumentation.ActivityResult
 import android.app.SearchManager
 import android.app.role.RoleManager
@@ -31,7 +32,6 @@ import androidx.test.espresso.UiController
 import androidx.test.espresso.ViewAction
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
-import androidx.test.espresso.action.ViewActions.longClick
 import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.action.ViewActions.typeText
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
@@ -137,7 +137,10 @@ class MainActivityTest {
     fun calculator_row_shows_the_result() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             onView(withId(R.id.search)).perform(typeText("2*(3+4)"))
-            waitForRenderedRow(scenario) { it is SearchRow.Calc }
+            waitForRenderedRow(
+                scenario,
+                expectedText = "2*(3+4) = 14",
+            ) { it == SearchRow.Calc("2*(3+4)", "14") }
             onView(withText("2*(3+4) = 14")).check(matches(isDisplayed()))
         }
     }
@@ -152,13 +155,15 @@ class MainActivityTest {
 
     @Test
     fun web_search_row_uses_the_typed_query() {
+        val row = ApplicationProvider.getApplicationContext<Context>()
+            .getString(R.string.search_web, "hello")
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             onView(withId(R.id.search)).perform(typeText("hello"))
             // The row appears with the refresh that follows the keystroke, so
-            // wait for it to be laid out instead of demanding it immediately.
-            waitForRenderedRow(scenario) { it is SearchRow.WebSearch }
-            val row = ApplicationProvider.getApplicationContext<Context>()
-                .getString(R.string.search_web, "hello")
+            // wait for it to be laid out and bound to the typed query.
+            waitForRenderedRow(scenario, expectedText = row) {
+                it == SearchRow.WebSearch("hello")
+            }
             onView(withText(row)).check(matches(isDisplayed()))
         }
     }
@@ -181,8 +186,10 @@ class MainActivityTest {
             // keyboard window appearing over the result row.
             onView(withId(R.id.search))
                 .perform(replaceText(query), closeSoftKeyboard())
-            waitForRenderedRow(scenario) { it is SearchRow.WebSearch }
             val row = context.getString(R.string.search_web, query)
+            waitForRenderedRow(scenario, expectedText = row) {
+                it == SearchRow.WebSearch(query)
+            }
             onView(withText(row)).perform(click())
         }
 
@@ -206,9 +213,11 @@ class MainActivityTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             onView(withId(R.id.search))
                 .perform(replaceText(query), closeSoftKeyboard())
-            waitForRenderedRow(scenario) { it is SearchRow.WebSearch }
             val row = ApplicationProvider.getApplicationContext<Context>()
                 .getString(R.string.search_web, query)
+            waitForRenderedRow(scenario, expectedText = row) {
+                it == SearchRow.WebSearch(query)
+            }
             onView(withText(row)).perform(click())
         }
 
@@ -230,12 +239,14 @@ class MainActivityTest {
             onView(withId(R.id.search))
                 .perform(replaceText(url), closeSoftKeyboard())
             val context = ApplicationProvider.getApplicationContext<Context>()
-            waitForRenderedRow(scenario) { it is SearchRow.OpenUrl }
+            val row = context.getString(R.string.open_link, url)
+            waitForRenderedRow(scenario, expectedText = row) {
+                it == SearchRow.OpenUrl(url)
+            }
             // The search row is replaced, not added: the browser gets the
             // address itself rather than a search URL containing it.
             onView(withText(context.getString(R.string.search_web, url)))
                 .check(doesNotExist())
-            val row = context.getString(R.string.open_link, url)
             onView(withText(row)).check(matches(isDisplayed())).perform(click())
         }
 
@@ -334,8 +345,8 @@ class MainActivityTest {
             val label = firstAppLabel(scenario)
 
             // Long-press the row to open the only favourite affordance.
-            onView(withText(label)).perform(longClick())
-            onView(withText(R.string.add_favourite)).perform(click())
+            onView(withText(label)).perform(LongPressAction)
+            chooseFavouriteAction(scenario, R.string.add_favourite)
             onView(withId(R.id.search)).perform(replaceText(""))
             waitForCarousel(scenario, count = 1)
             onView(withId(R.id.favourites)).check(matches(isDisplayed()))
@@ -352,8 +363,8 @@ class MainActivityTest {
             // list row, disambiguated from the pinned icon by its parent.
             showAppList(scenario)
             onView(allOf(withText(label), isDescendantOfA(withId(R.id.results))))
-                .perform(longClick())
-            onView(withText(R.string.remove_favourite)).perform(click())
+                .perform(LongPressAction)
+            chooseFavouriteAction(scenario, R.string.remove_favourite)
             onView(withId(R.id.search)).perform(replaceText(""))
             waitForCarousel(scenario, count = 0)
             onView(withId(R.id.favourites))
@@ -362,11 +373,24 @@ class MainActivityTest {
     }
 
     @Test
+    fun an_open_favourite_dialog_is_dismissed_with_the_activity() {
+        var dialog: AlertDialog? = null
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            showAppList(scenario)
+            val label = firstAppLabel(scenario)
+            onView(withText(label)).perform(LongPressAction)
+            scenario.onActivity { activity -> dialog = activity.favouriteDialog }
+            assertTrue("the favourite dialog must be showing", dialog?.isShowing == true)
+        }
+        assertFalse("the favourite dialog must close with the activity", dialog?.isShowing == true)
+    }
+
+    @Test
     fun pinned_apps_can_be_reordered_by_dragging() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             showAppList(scenario)
             val labels = firstAppLabels(scenario, count = 2)
-            labels.forEach(::pin)
+            labels.forEach { pin(scenario, it) }
             onView(withId(R.id.search)).perform(replaceText(""))
             waitForCarousel(scenario, count = 2)
             assertEquals(labels, carouselLabels(scenario))
@@ -395,7 +419,7 @@ class MainActivityTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             showAppList(scenario, minimum = 1)
             val label = firstAppLabel(scenario)
-            pin(label)
+            pin(scenario, label)
             onView(withId(R.id.search)).perform(replaceText(""))
             waitForCarousel(scenario, count = 1)
 
@@ -416,7 +440,7 @@ class MainActivityTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             showAppList(scenario)
             val apps = firstAppEntries(scenario, count = 2)
-            apps.forEach { pin(it.label) }
+            apps.forEach { pin(scenario, it.label) }
             onView(withId(R.id.search)).perform(replaceText(""))
             waitForCarousel(scenario, count = 2)
 
@@ -470,7 +494,7 @@ class MainActivityTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             showAppList(scenario)
             val apps = firstAppEntries(scenario, count = 2)
-            apps.forEach { pin(it.label) }
+            apps.forEach { pin(scenario, it.label) }
             onView(withId(R.id.search)).perform(replaceText(""))
             waitForCarousel(scenario, count = 2)
 
@@ -533,6 +557,7 @@ class MainActivityTest {
     fun results_stack_upward_while_typing_and_clear_when_emptied() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitForIndex()
+            waitForReverseLayout(scenario, stacked = false)
             scenario.onActivity { activity ->
                 val manager = activity.findViewById<RecyclerView>(R.id.results)
                     .layoutManager as LinearLayoutManager
@@ -698,26 +723,36 @@ class MainActivityTest {
         fail("row $position was not laid out")
     }
 
-    /** Waits until the first row matching [predicate] is laid out in the results. */
+    /**
+     * Waits until the first row matching [predicate] is laid out and its bound
+     * label shows [expectedText]. The adapter's list updates before the diff
+     * rebinds the child, so checking the rendered text avoids racing the bind.
+     */
     private fun waitForRenderedRow(
         scenario: ActivityScenario<MainActivity>,
+        expectedText: String,
         predicate: (SearchRow) -> Boolean,
     ) {
         val deadline = SystemClock.uptimeMillis() + 10_000
         while (SystemClock.uptimeMillis() < deadline) {
-            var laidOut = false
+            var rendered = false
             scenario.onActivity { activity ->
                 val list = activity.findViewById<RecyclerView>(R.id.results)
                 val rows = (list.adapter as SearchAdapter).currentList
                 val position = rows.indexOfFirst(predicate)
-                laidOut = position >= 0 &&
-                    (list.layoutManager as LinearLayoutManager)
-                        .findViewByPosition(position) != null
+                val child = if (position >= 0) {
+                    (list.layoutManager as LinearLayoutManager).findViewByPosition(position)
+                } else {
+                    null
+                }
+                rendered = child != null &&
+                    !list.isLayoutRequested &&
+                    child.findViewById<TextView>(R.id.label)?.text?.toString() == expectedText
             }
-            if (laidOut) return
+            if (rendered) return
             Thread.sleep(50)
         }
-        fail("the expected row was never laid out")
+        fail("the expected row was never rendered with text: $expectedText")
     }
 
     /** Waits until the list direction matches the query and the layout settled. */
@@ -812,9 +847,36 @@ class MainActivityTest {
     ): List<String> = renderedApps(scenario).take(count).map { it.label }
 
     /** Pins [label] through the results-row dialog. */
-    private fun pin(label: String) {
-        onView(withText(label)).perform(longClick())
-        onView(withText(R.string.add_favourite)).perform(click())
+    private fun pin(scenario: ActivityScenario<MainActivity>, label: String) {
+        onView(withText(label)).perform(LongPressAction)
+        chooseFavouriteAction(scenario, R.string.add_favourite)
+    }
+
+    /**
+     * Clicks the dialog button directly. Injecting a touch would race the new
+     * dialog window: the release can land on the activity underneath.
+     */
+    private fun chooseFavouriteAction(
+        scenario: ActivityScenario<MainActivity>,
+        label: Int,
+    ) {
+        val expected = ApplicationProvider.getApplicationContext<Context>().getString(label)
+        scenario.onActivity { activity ->
+            val dialog = activity.favouriteDialog
+                ?: throw AssertionError("the favourite dialog was not open")
+            val button = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            assertEquals(expected, button.text.toString())
+            assertTrue("the favourite action must be clickable", button.performClick())
+        }
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+        val deadline = SystemClock.uptimeMillis() + 10_000
+        while (SystemClock.uptimeMillis() < deadline) {
+            var open = true
+            scenario.onActivity { open = it.favouriteDialog != null }
+            if (!open) return
+            Thread.sleep(50)
+        }
+        fail("the favourite dialog did not close")
     }
 
     private fun carouselLabels(scenario: ActivityScenario<MainActivity>): List<String> {
@@ -941,6 +1003,29 @@ class MainActivityTest {
                 Thread.sleep(100)
             }
         }
+    }
+}
+
+/**
+ * Runs the row's long-click listener without holding a live pointer gesture.
+ * Espresso's real long press shows the dialog while the pointer is still down,
+ * so the release can race the new dialog window and lose its focus.
+ */
+private object LongPressAction : ViewAction {
+    override fun getConstraints(): Matcher<View> = isDisplayingAtLeast(90)
+
+    override fun getDescription(): String = "perform a long click"
+
+    override fun perform(uiController: UiController, view: View) {
+        var target: View? = view
+        while (target != null) {
+            if (target.performLongClick()) {
+                uiController.loopMainThreadUntilIdle()
+                return
+            }
+            target = target.parent as? View
+        }
+        throw AssertionError("no view in the hierarchy handled the long click")
     }
 }
 
